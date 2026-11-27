@@ -12,10 +12,10 @@ on:
     branches: [main]
   pull_request:
 
-# Neuer Push auf denselben Branch/PR: den veralteten Lauf abbrechen
+# Neuer Push auf denselben Branch/PR: den veralteten Lauf abbrechen (auf main immer vollstaendig ausfuehren)
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read

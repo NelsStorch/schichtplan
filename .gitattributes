@@ -49,3 +49,12 @@ nginx.conf text eol=lf
 *.dump binary
 *.pfx binary
 *.p12 binary
+
+# GitHub Linguist: Generierte Dateien & Dokumentation kennzeichnen
+package-lock.json linguist-generated=true
+hilfe/package-lock.json linguist-generated=true
+apps/backend/src/generated/** linguist-generated=true
+apps/backend/prisma/migrations/** linguist-generated=true
+docs/** linguist-documentation=true
+hilfe/src/content/docs/** linguist-documentation=true
+.github/** linguist-documentation=true

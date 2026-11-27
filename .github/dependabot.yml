@@ -40,6 +40,8 @@ updates:
       # init und analyze müssen dieselbe Version haben, sonst scheitert CodeQL
       codeql-action:
         patterns: ["github/codeql-action/*"]
+      actions:
+        patterns: ["actions/*"]
 
   - package-ecosystem: docker
     directories:
@@ -52,6 +54,9 @@ updates:
     schedule:
       interval: monthly
     labels: [dependencies]
+    groups:
+      docker-images:
+        patterns: ["*"]
 
   # Postgres-Image in den Compose-Dateien. Einen Major-Sprung (z. B. 17 auf 18) braucht eine
   # Datenbank-Migration und wird bewusst von Hand gemacht.

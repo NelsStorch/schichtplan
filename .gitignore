@@ -45,6 +45,7 @@ build/
 .next/
 out/
 .astro/
+.turbo/
 *.tsbuildinfo
 
 # Uploads & User Files
@@ -58,10 +59,20 @@ apps/backend/logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
+*.tmp
+*.bak
+
+# Test & Coverage
+coverage/
+.nyc_output/
 
 # OS & Editor
 .DS_Store
+._*
+.Spotlight-V100
+.Trashes
 Thumbs.db
+desktop.ini
 .idea/
 .vscode/
 *.swp
@@ -78,6 +89,7 @@ REVISION
 test-results/
 playwright-report/
 e2e/test-results/
+blob-report/
 
 # Von Next bei dev/build automatisch erzeugt (Pfad wechselt zwischen .next/ und .next/dev/)
 next-env.d.ts
