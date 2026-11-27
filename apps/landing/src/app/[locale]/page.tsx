@@ -15,6 +15,7 @@ import {
   ArrowUpRight,
   Building2,
   Heart,
+  Newspaper,
   Users,
 } from 'lucide-react';
 import {
@@ -97,6 +98,18 @@ export default async function LandingPage({
             <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
               <ThemeToggle className="size-8 sm:size-9" />
               <LandingLocaleSwitcher className="hidden sm:inline-flex" />
+
+              <Link
+                href="/blog"
+                className={buttonClasses({
+                  variant: 'ghost',
+                  size: 'sm',
+                  className: 'hidden gap-1.5 text-xs font-semibold sm:inline-flex',
+                })}
+              >
+                <Newspaper className="size-3.5 text-fg-muted" />
+                <span>{t('header.blog')}</span>
+              </Link>
 
               <a
                 href={helpUrl('/', host, locale)}
@@ -535,6 +548,9 @@ export default async function LandingPage({
               <a href={createDepartmentUrl} className="hover:text-fg transition font-medium text-fg">
                 {t('header.createUnit', vocab)}
               </a>
+              <Link href="/blog" className="hover:text-fg transition">
+                {t('footer.blog')}
+              </Link>
               <a href={helpUrl('/', host, locale)} className="hover:text-fg transition">
                 {tFooter('help')}
               </a>

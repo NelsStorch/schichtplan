@@ -1,6 +1,7 @@
 {
   "header": {
     "tagline": "Volunteer scheduling made easy",
+    "blog": "Blog",
     "help": "Help",
     "createUnit": "{org, select, other {Register a {unit}}}"
   },
@@ -146,6 +147,7 @@
   },
   "footer": {
     "copyright": "© {year} {name} · Independent, volunteer-run project for {target}",
+    "blog": "Blog",
     "llmsTitle": "Context file for AI agents & language models",
     "centralLogin": "Central login",
     "alsoForAssociations": "Also for associations:"
@@ -533,5 +535,29 @@
   },
   "meta": {
     "title": "{name} · Volunteer list & shift planner for {target}"
+  },
+  "blog": {
+    "navBadge": "Blog & Updates",
+    "backHome": "Home",
+    "backToBlog": "All posts",
+    "eyebrow": "News & Releases",
+    "title": "Blog & Updates",
+    "subtitle": "New features, release notes, and practical tips for volunteer scheduling with {orgName}.",
+    "rssFeed": "RSS Feed",
+    "filterLabel": "Filter posts by category",
+    "emptyCategory": "No posts in this category yet.",
+    "readingTime": "{minutes} min read",
+    "readMore": "Read more",
+    "morePosts": "More posts",
+    "newerPost": "Newer post",
+    "olderPost": "Older post",
+    "ctaTitle": "Ready for your next event?",
+    "ctaText": "Set up shift scheduling for {target} for free – ready in just a few minutes.",
+    "categories": {
+      "all": "All",
+      "release": "Releases",
+      "guide": "Guides",
+      "community": "Community"
+    }
   }
 }

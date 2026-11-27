@@ -1,6 +1,7 @@
 {
   "header": {
     "tagline": "Planifier les bénévoles, tout simplement",
+    "blog": "Blog",
     "help": "Aide",
     "createUnit": "{org, select, pfadi {Inscrire un {unit}} jubla {Inscrire un {unit}} other {Inscrire une {unit}}}"
   },
@@ -146,6 +147,7 @@
   },
   "footer": {
     "copyright": "© {year} {name} · Projet indépendant et bénévole pour {target}",
+    "blog": "Blog",
     "llmsTitle": "Fichier de contexte pour agents IA et modèles de langage",
     "centralLogin": "Connexion centrale",
     "alsoForAssociations": "Aussi pour les mouvements :"
@@ -533,5 +535,29 @@
   },
   "meta": {
     "title": "{name} · Liste de bénévoles et planning pour {target}"
+  },
+  "blog": {
+    "navBadge": "Blog & Nouveautés",
+    "backHome": "Accueil",
+    "backToBlog": "Tous les articles",
+    "eyebrow": "Nouveautés & Versions",
+    "title": "Blog & Nouveautés",
+    "subtitle": "Nouvelles fonctionnalités, notes de version et conseils pratiques autour de {orgName}.",
+    "rssFeed": "Flux RSS",
+    "filterLabel": "Filtrer les articles par catégorie",
+    "emptyCategory": "Aucun article dans cette catégorie pour le moment.",
+    "readingTime": "{minutes} min de lecture",
+    "readMore": "Lire la suite",
+    "morePosts": "Autres articles",
+    "newerPost": "Article plus récent",
+    "olderPost": "Article précédent",
+    "ctaTitle": "Prêt pour votre prochain événement ?",
+    "ctaText": "Configurez gratuitement le planning pour {target} – prêt en quelques minutes.",
+    "categories": {
+      "all": "Tous",
+      "release": "Versions",
+      "guide": "Conseils pratiques",
+      "community": "Communauté"
+    }
   }
 }

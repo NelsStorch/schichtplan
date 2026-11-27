@@ -147,6 +147,34 @@ export const LANDING_PAGES: Record<string, (org: Org, locale?: Locale) => OgSubp
         };
     }
   },
+  blog: (org: Org, locale?: Locale) => {
+    switch (locale) {
+      case 'fr':
+        return {
+          title: 'Blog & Nouveautés',
+          description: `Mises à jour, nouvelles fonctionnalités et conseils pratiques autour de ${org.name}.`,
+          subtitle: 'Mises à jour, fonctionnalités et conseils pratiques.',
+        };
+      case 'it':
+        return {
+          title: 'Blog & Novità',
+          description: `Aggiornamenti, nuove funzioni e consigli pratici su ${org.name}.`,
+          subtitle: 'Aggiornamenti, novità e consigli pratici.',
+        };
+      case 'en':
+        return {
+          title: 'Blog & Updates',
+          description: `Releases, new features, and practical tips for volunteer scheduling with ${org.name}.`,
+          subtitle: 'Releases, new features, and practical tips.',
+        };
+      default:
+        return {
+          title: 'Blog & Neuigkeiten',
+          description: `Releases, neue Funktionen und Praxis-Tipps für die Helferplanung mit ${org.name}.`,
+          subtitle: 'Releases, neue Funktionen und Praxis-Tipps.',
+        };
+    }
+  },
 };
 
 export type LandingPageKey = keyof typeof LANDING_PAGES;

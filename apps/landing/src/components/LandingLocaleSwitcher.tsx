@@ -1,6 +1,7 @@
 'use client';
 
 import { useTransition } from 'react';
+import { useParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   LOCALE_LABELS,
@@ -29,6 +30,7 @@ export function LandingLocaleSwitcher({ className, placement }: LandingLocaleSwi
   const { pseudo, pseudoAvailable } = useLocaleSettings();
   const router = useRouter();
   const pathname = usePathname();
+  const params = useParams();
   const [pending, startTransition] = useTransition();
 
   const value = pseudo ? PSEUDO_LOCALE : current;
@@ -46,7 +48,12 @@ export function LandingLocaleSwitcher({ className, placement }: LandingLocaleSwi
     writeLocaleCookie(nextLocale);
     startTransition(() => {
       // router.replace mit Ziel-Locale nutzt automatisch die konfigurierten Pathnames
-      router.replace(pathname, { locale: nextLocale });
+      if (pathname === '/blog/[slug]') {
+        const slug = typeof params.slug === 'string' ? params.slug : '';
+        router.replace({ pathname: '/blog/[slug]', params: { slug } }, { locale: nextLocale });
+      } else {
+        router.replace(pathname, { locale: nextLocale });
+      }
     });
   };
 

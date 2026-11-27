@@ -64,6 +64,6 @@ export const config = {
   // (ohne statische Dateien, _next, Robots, Sitemap, OG, llms.txt, datenschutz/kontakt)
   matcher: [
     '/api/:path*',
-    '/((?!api/|datenschutz/kontakt|_next/|images/|favicon\\.ico|apple-touch-icon\\.png|robots\\.txt|sitemap\\.xml|og|llms\\.txt|llms-full\\.txt|.*\\.[a-zA-Z0-9]+$).*)',
+    '/((?!api/|datenschutz/kontakt|blog/feed\\.xml|_next/|images/|favicon\\.ico|apple-touch-icon\\.png|robots\\.txt|sitemap\\.xml|og|llms\\.txt|llms-full\\.txt|.*\\.[a-zA-Z0-9]+$).*)',
   ],
 };

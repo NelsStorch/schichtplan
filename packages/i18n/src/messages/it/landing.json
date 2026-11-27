@@ -1,6 +1,7 @@
 {
   "header": {
     "tagline": "Pianificare i volontari, semplicemente",
+    "blog": "Blog",
     "help": "Aiuto",
     "createUnit": "{org, select, jubla {Registra un {unit}} verein {Registra un’{unit}} other {Registra una {unit}}}"
   },
@@ -146,6 +147,7 @@
   },
   "footer": {
     "copyright": "© {year} {name} · Progetto indipendente e volontario per {target}",
+    "blog": "Blog",
     "llmsTitle": "File di contesto per agenti IA e modelli linguistici",
     "centralLogin": "Accesso centrale",
     "alsoForAssociations": "Anche per i movimenti:"
@@ -533,5 +535,29 @@
   },
   "meta": {
     "title": "{name} · Lista volontari e turni per {target}"
+  },
+  "blog": {
+    "navBadge": "Blog & Novità",
+    "backHome": "Home",
+    "backToBlog": "Tutti gli articoli",
+    "eyebrow": "Novità & Versioni",
+    "title": "Blog & Novità",
+    "subtitle": "Nuove funzioni, note di rilascio e consigli pratici per la pianificazione con {orgName}.",
+    "rssFeed": "Feed RSS",
+    "filterLabel": "Filtra gli articoli per categoria",
+    "emptyCategory": "Nessun articolo in questa categoria al momento.",
+    "readingTime": "{minutes} min di lettura",
+    "readMore": "Leggi tutto",
+    "morePosts": "Altri articoli",
+    "newerPost": "Articolo più recente",
+    "olderPost": "Articolo precedente",
+    "ctaTitle": "Pronto per il tuo prossimo evento?",
+    "ctaText": "Configura gratuitamente la pianificazione per {target} – pronta in pochi minuti.",
+    "categories": {
+      "all": "Tutti",
+      "release": "Versioni",
+      "guide": "Consigli pratici",
+      "community": "Community"
+    }
   }
 }

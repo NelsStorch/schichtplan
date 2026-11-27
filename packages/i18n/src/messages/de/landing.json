@@ -1,6 +1,7 @@
 {
   "header": {
     "tagline": "Helfereinsätze einfach planen",
+    "blog": "Blog",
     "help": "Hilfe",
     "createUnit": "{org, select, other {{unit} erfassen}}"
   },
@@ -146,6 +147,7 @@
   },
   "footer": {
     "copyright": "© {year} {name} · Unabhängiges, ehrenamtliches Projekt für {target}",
+    "blog": "Blog",
     "llmsTitle": "Kontextdatei für KI-Agenten & Sprachmodelle",
     "centralLogin": "Zentraler Login",
     "alsoForAssociations": "Auch für Verbände:"
@@ -533,5 +535,29 @@
   },
   "meta": {
     "title": "{name} · Helferliste & Schichtplan für {target}"
+  },
+  "blog": {
+    "navBadge": "Blog & Updates",
+    "backHome": "Startseite",
+    "backToBlog": "Alle Beiträge",
+    "eyebrow": "Neuigkeiten & Releases",
+    "title": "Blog & Updates",
+    "subtitle": "Neue Funktionen, Release-Notes und Praxis-Tipps rund um die Helferplanung mit {orgName}.",
+    "rssFeed": "RSS-Feed",
+    "filterLabel": "Beiträge nach Kategorie filtern",
+    "emptyCategory": "In dieser Kategorie gibt es noch keine Beiträge.",
+    "readingTime": "{minutes} Min. Lesezeit",
+    "readMore": "Weiterlesen",
+    "morePosts": "Weitere Beiträge",
+    "newerPost": "Neuerer Beitrag",
+    "olderPost": "Älterer Beitrag",
+    "ctaTitle": "Bereit für deinen nächsten Anlass?",
+    "ctaText": "Richte den Schichtplan kostenlos für {target} ein – in wenigen Minuten startklar.",
+    "categories": {
+      "all": "Alle",
+      "release": "Releases",
+      "guide": "Praxis-Tipps",
+      "community": "Community"
+    }
   }
 }
