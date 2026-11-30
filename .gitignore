@@ -26,6 +26,9 @@ temp_*
 deploy.tar.gz
 deploy-remote.sh
 deploy.config.ps1
+deploy.config.sh
+k8s/secret.env
+k8s/*.secret.yaml
 
 # Database & Backups
 *.sql

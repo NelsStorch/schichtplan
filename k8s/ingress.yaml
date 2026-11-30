@@ -1,0 +1,103 @@
+# Beispiel-Ingress fuer eine eigene Domain (schichtplan.example.org ersetzen)
+# Fuer Wildcard-Subdomains (*.schichtplan.example.org) wird ein DNS-01 ClusterIssuer
+# (cert-manager) und ein Wildcard-Certificate empfohlen.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: schichtplan
+  namespace: schichtplan
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - schichtplan.example.org
+        - "*.schichtplan.example.org"
+      secretName: schichtplan-tls
+  rules:
+    - host: schichtplan.example.org
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 4000
+          - path: /health
+            pathType: Exact
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 4000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: landing
+                port:
+                  number: 3000
+    - host: login.schichtplan.example.org
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 4000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: login
+                port:
+                  number: 3000
+    - host: admin.schichtplan.example.org
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 4000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: admin
+                port:
+                  number: 3000
+    - host: hilfe.schichtplan.example.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: hilfe
+                port:
+                  number: 8080
+    - host: "*.schichtplan.example.org"
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 4000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: web
+                port:
+                  number: 3000
