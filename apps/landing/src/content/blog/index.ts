@@ -2,12 +2,14 @@ import { DEFAULT_LOCALE, type Locale } from '@schichtplan/i18n';
 import { datenschutzHelferlistenPost } from './posts/datenschutz-helferlisten';
 import { qrCheckinCateringPost } from './posts/qr-checkin-verpflegungsbons';
 import { release31LiveUpdatesPost } from './posts/release-3-1-live-updates';
+import { release312MobileHaBlogPost } from './posts/release-3-1-2-mobile-ha-blog';
 import type { BlogPostDefinition, LocalizedBlogPost } from './types';
 
 export type { BlogBlock, BlogCategory, BlogPostDefinition, BlogPostTranslation, LocalizedBlogPost } from './types';
 
 /** Alle Blog-Beiträge (neueste zuerst sortiert) */
 const ALL_POSTS: readonly BlogPostDefinition[] = [
+  release312MobileHaBlogPost,
   release31LiveUpdatesPost,
   qrCheckinCateringPost,
   datenschutzHelferlistenPost,
