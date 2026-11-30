@@ -11,7 +11,7 @@ import type {
   UserDto,
 } from '@schichtplan/shared';
 import { getDepartmentUrl, helpUrl, termsUrl } from '@schichtplan/shared/redirect';
-import { organizationForLevel, type OrganizationConfig } from '@schichtplan/shared';
+import { departmentSlugIssue, organizationForLevel, type DepartmentSlugIssue, type OrganizationConfig } from '@schichtplan/shared';
 import { Button, Callout, BrandLogo, Field, Input, ThemeToggle, buttonClasses, useOrganization } from '@schichtplan/ui';
 import { afterLogin, cleanReturnTo } from '@/lib/destination';
 import { AuthFooter } from '@/components/AuthFooter';
@@ -39,6 +39,13 @@ const suggestedName = (e: DepartmentCreationEligibilityDto, org: OrganizationCon
 
 const slugFromName = (name: string, org: OrganizationConfig) =>
   slugify(name.replace(new RegExp(`^${org.orgName}\\s+`, 'i'), ''));
+
+/** Übersetzungsschlüssel je Grund, warum eine Subdomain nicht geht (gleiche Regeln wie im Backend) */
+const SLUG_ISSUE_MESSAGES = {
+  reserved: 'subdomainReserved',
+  misleading: 'subdomainMisleading',
+  offensive: 'subdomainOffensive',
+} as const satisfies Record<DepartmentSlugIssue, string>;
 
 /** «A», «A und B», «A, B und C» in der jeweiligen Sprache */
 const joinNames = (names: string[], locale: string) =>
@@ -255,6 +262,8 @@ function CreateDepartment() {
   };
 
   const rootHost = typeof window === 'undefined' ? '' : window.location.hostname.replace(/^login\./, '');
+  const slugIssue = slug.length >= 3 ? departmentSlugIssue(slug) : null;
+  const slugError = slugIssue ? t(SLUG_ISSUE_MESSAGES[slugIssue]) : null;
 
   return (
     <div className="grain flex min-h-[100dvh] flex-col">
@@ -344,6 +353,7 @@ function CreateDepartment() {
                 label={t('subdomainLabel')}
                 required
                 hint={t('subdomainHint', { slug: slug || 'portal', rootHost })}
+                error={slugError}
               >
                 <Input
                   value={slug}
@@ -390,7 +400,7 @@ function CreateDepartment() {
                 size="lg"
                 className="w-full"
                 loading={saving}
-                disabled={!acceptTerms || name.trim().length < 2 || slug.length < 3}
+                disabled={!acceptTerms || name.trim().length < 2 || slug.length < 3 || slugIssue !== null}
               >
                 {t('submit', { unitTerm: formOrg.unitTerm })}
               </Button>

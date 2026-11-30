@@ -97,6 +97,16 @@ describe.skipIf(!hasTestDb)('Admin-Portal: Abteilungen, Anlässe, Rollen', () =>
       payload: { name: 'Admin', slug: 'admin' },
     });
     expect(reserved.statusCode).toBe(400);
+    expect(reserved.json().error).toContain('reserviert');
+
+    // Irreführende Treffer dürfen globale Admins bewusst übersteuern
+    const override = await inject(app, {
+      method: 'POST',
+      url: '/api/admin/departments',
+      cookie,
+      payload: { name: 'Support-Chor', slug: 'support-chor' },
+    });
+    expect(override.statusCode).toBe(201);
   });
 
   it('ordnet beim Verknüpfen mit einer Ortsgruppe angemeldete Personen zu', async () => {

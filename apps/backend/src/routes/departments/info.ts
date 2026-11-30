@@ -5,6 +5,7 @@ import { Prisma, } from '../../db.js';
 import {
   CreateDepartmentFromCeviDbSchema,
   DEPARTMENT_PERMISSION_PRESETS,
+  departmentSlugIssue,
   TERMS_VERSION,
   UpdateDepartmentSchema,
   type DepartmentDirectoryItemDto,
@@ -34,7 +35,7 @@ import { departmentCache } from '../../services/departmentCache.js';
 import { getLoginPortalBaseUrl, rootDomain } from '../../services/authSession.js';
 import { escapeHtml, sendGenericEmail } from '../../services/email.js';
 import { createRateLimiter } from '../../services/rateLimit.js';
-import { contactCandidateWhere, loadContactPerson, NOT_ELIGIBLE_KEYS, departmentCreationEligibility, requireDepartmentPermission, } from './shared.js';
+import { contactCandidateWhere, loadContactPerson, NOT_ELIGIBLE_KEYS, SLUG_ISSUE_KEYS, departmentCreationEligibility, requireDepartmentPermission, } from './shared.js';
 
 /* Bremse für E-Mail-Einladungen (im Speicher, siehe rateLimit.ts) */
 const inviteUserLimiter = createRateLimiter(60 * 60 * 1000, 30);
@@ -296,6 +297,10 @@ const departmentInfoRoutes: FastifyPluginAsync = async (fastify) => {
       const input = request.body as z.output<typeof CreateDepartmentFromCeviDbSchema>;
       const { departmentName, slug } = input;
       const isOther = request.organization === 'OTHER';
+
+      // Reservierte, irreführende oder anstössige Subdomains: verständliche Meldung statt Formatfehler
+      const slugIssue = departmentSlugIssue(slug);
+      if (slugIssue) return reply.fail(400, SLUG_ISSUE_KEYS[slugIssue], undefined, { reason: 'SLUG', slugIssue });
 
       const eligibility = await departmentCreationEligibility(fastify.prisma, request.user.id, request.organization);
       if (!eligibility.eligible || (!isOther && eligibility.ortsgruppeId === null)) {

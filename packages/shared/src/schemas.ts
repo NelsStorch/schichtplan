@@ -11,7 +11,6 @@ import {
   REPLACEMENT_CUTOFF_HOURS,
   type DepartmentPermission,
   REQUIRED_PROFILE_FIELD_KEYS,
-  RESERVED_SUBDOMAINS,
   SUPPORTED_LOCALES,
   SUBDOMAIN_REGEX,
 } from './constants.js';
@@ -76,14 +75,15 @@ export const ImageUrlSchema = z
 /** Akzentfarbe als #rrggbb */
 export const HexColorSchema = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, 'Farbe im Format #rrggbb');
 
+/**
+ * Nur das Format. Reservierte, irreführende und anstössige Namen prüfen die Routen mit
+ * `departmentSlugIssue` (slugPolicy.ts), damit die Meldung in jeder Sprache sauber übersetzt ist.
+ */
 export const DepartmentSlugSchema = z
   .string()
   .min(3, 'Subdomain muss mindestens 3 Zeichen lang sein')
   .max(30, 'Subdomain darf maximal 30 Zeichen lang sein')
-  .regex(SUBDOMAIN_REGEX, 'Nur Kleinbuchstaben, Zahlen und Bindestriche erlaubt')
-  .refine((val: string) => !(RESERVED_SUBDOMAINS as readonly string[]).includes(val), {
-    message: 'Diese Subdomain ist reserviert und kann nicht verwendet werden',
-  });
+  .regex(SUBDOMAIN_REGEX, 'Nur Kleinbuchstaben, Zahlen und Bindestriche erlaubt');
 
 
 /** Abteilung anlegen als angemeldete Abteilungsleitung (Cevi.DB): ohne Passwort, Admin ist die angemeldete Person. */

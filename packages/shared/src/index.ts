@@ -10,3 +10,4 @@ export * from './colors.js';
 export * from './organizations.js';
 export * from './hitobito.js';
 export * from './vocabulary.js';
+export * from './slugPolicy.js';

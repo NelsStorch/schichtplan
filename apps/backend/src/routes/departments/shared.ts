@@ -6,6 +6,7 @@ import {
   getHitobitoConfig,
   type DepartmentCreationEligibilityDto,
   type DepartmentCreationOptionDto,
+  type DepartmentSlugIssue,
   type DepartmentDto,
   type DepartmentPermission,
   type DepartmentStufeDto,
@@ -80,6 +81,13 @@ export const NOT_ELIGIBLE_KEYS = {
   UNVERIFIED: 'department.notEligibleUnverified',
   LIMIT: 'department.notEligibleLimit',
 } as const satisfies Record<string, ErrorKey>;
+
+/** Meldung je Grund, warum eine Subdomain nicht vergeben wird (siehe slugPolicy.ts) */
+export const SLUG_ISSUE_KEYS = {
+  reserved: 'department.subdomainReserved',
+  misleading: 'department.subdomainMisleading',
+  offensive: 'department.subdomainOffensive',
+} as const satisfies Record<DepartmentSlugIssue, ErrorKey>;
 
 /** Deutsche Fassung (Tests, Logs) */
 export const NOT_ELIGIBLE_MESSAGES = {

@@ -9,7 +9,9 @@ import {
   type AdminDepartmentDetailDto,
   normalizePermissions,
   getVocabulary,
+  adminDepartmentSlugIssue,
 } from '@schichtplan/shared';
+import { SLUG_ISSUE_KEYS } from '../departments/shared.js';
 import { autoCreateAllCeviDbDepartmentStufen, NO_HOME_CONFIRMATION } from '../../services/homeDepartment.js';
 import { isCeviNameProfile } from '../../services/nicknameLogin.js';
 import { personLabel } from '../../services/profile.js';
@@ -168,6 +170,9 @@ const adminDepartmentRoutes: FastifyPluginAsync = async (fastify) => {
     const { name, slug, membersOnly, leaderUserId } = input;
     const hitobitoGroupId = input.ceviDbGroupId ?? input.hitobitoGroupId;
     const organization = input.organization ?? 'CEVI';
+    // Admins dürfen irreführende/anstössige Treffer übersteuern (Fehlalarme), reservierte Namen nicht
+    const slugIssue = adminDepartmentSlugIssue(slug);
+    if (slugIssue) return reply.fail(400, SLUG_ISSUE_KEYS[slugIssue]);
     if (organization === 'OTHER' && hitobitoGroupId) {
       return reply.fail(400, 'admin.clubHasNoGroup');
     }
@@ -257,6 +262,11 @@ const adminDepartmentRoutes: FastifyPluginAsync = async (fastify) => {
       select: { id: true, name: true, slug: true, organization: true, hitobitoGroupId: true, membersOnly: true },
     }).catch(() => null);
     if (!existing) return reply.fail(404, 'department.notFound');
+    // Nur eine neue Subdomain prüfen: Bestehende (auch ältere, heute reservierte) bleiben bearbeitbar
+    if (data.slug && data.slug !== existing.slug) {
+      const slugIssue = adminDepartmentSlugIssue(data.slug);
+      if (slugIssue) return reply.fail(400, SLUG_ISSUE_KEYS[slugIssue]);
+    }
 
     // Verband nach der Änderung: Gruppen-IDs gelten nur innerhalb ihrer Hitobito-Instanz
     const targetOrganization = data.organization ?? existing.organization;

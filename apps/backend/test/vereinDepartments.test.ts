@@ -24,6 +24,34 @@ describe.skipIf(!hasTestDb)('Vereins-Schichtplan: Erstellung und Verwaltung von 
     await resetDb(app);
   });
 
+  it('lehnt reservierte, irreführende und anstössige Subdomains mit verständlicher Meldung ab', async () => {
+    const user = await createUser(app, {
+      email: 'leiter@slugtest.ch',
+      passwordHash: '$2a$10$hashed',
+      emailVerified: true,
+      provider: 'OTHER',
+      firstName: 'Max',
+    });
+    const cases = [
+      ['autodiscover', 'reserved', 'reserviert'],
+      ['verein-login', 'misleading', 'offizielle'],
+      ['fuck-verein', 'offensive', 'unangebrachten'],
+    ] as const;
+    for (const [slug, slugIssue, text] of cases) {
+      const res = await inject(app, {
+        method: 'POST',
+        url: '/api/departments/cevidb',
+        headers: { host: 'vereins-schichtplan.ch' },
+        cookie: authCookie(app, user),
+        payload: { departmentName: 'Testverein', slug, acceptTerms: true },
+      });
+      expect(res.statusCode, slug).toBe(400);
+      expect(res.json()).toMatchObject({ reason: 'SLUG', slugIssue });
+      expect(res.json().error).toContain(text);
+    }
+    expect(await app.prisma.department.count({ where: { name: 'Testverein' } })).toBe(0);
+  });
+
   it('erlaubt das Anlegen eines Vereins mit E-Mail/Passwort ohne Hitobito-Gruppe', async () => {
     const user = await createUser(app, {
       email: 'leiter@turnverein.ch',
