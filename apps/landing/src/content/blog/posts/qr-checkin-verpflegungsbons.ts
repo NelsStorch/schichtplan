@@ -6,6 +6,7 @@ export const qrCheckinCateringPost: BlogPostDefinition = {
   category: 'guide',
   readingTimeMinutes: 4,
   author: 'Schichtplan Team',
+  helpPath: '/helfen/einchecken/',
   translations: {
     de: {
       title: 'QR-Code Check-in und digitale Verpflegungsbons: Stressfrei am Festbetrieb',

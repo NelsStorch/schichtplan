@@ -558,6 +558,18 @@
       "release": "Releases",
       "guide": "Guides",
       "community": "Community"
-    }
+    },
+    "shareTitle": "Share article",
+    "shareWhatsApp": "WhatsApp",
+    "shareEmail": "Email",
+    "shareNative": "Share",
+    "copyLink": "Copy link",
+    "linkCopied": "Link copied!",
+    "relatedHelpTitle": "Related guide in the Help Centre",
+    "relatedHelpDescription": "Step-by-step instructions for {orgName} directly in the Help Centre.",
+    "openHelpGuide": "Open guide",
+    "searchPlaceholder": "Search articles...",
+    "clearSearch": "Clear search",
+    "noSearchResults": "No articles found for this search."
   }
 }

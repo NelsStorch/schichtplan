@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { ArrowRight, Calendar, Clock, Sparkles, Tag } from 'lucide-react';
+import { useId, useState } from 'react';
+import { ArrowRight, Calendar, Clock, Search, Sparkles, Tag, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { cn } from '@schichtplan/ui';
 import type { BlogCategory } from '@/content/blog/types';
@@ -28,50 +28,99 @@ const CATEGORY_STYLES: Record<BlogCategory, string> = {
 
 export function BlogListClient({ posts }: { posts: BlogListItem[] }) {
   const t = useTranslations('landing.blog');
+  const searchInputId = useId();
   const [activeCategory, setActiveCategory] = useState<'all' | BlogCategory>('all');
+  const [searchQuery, setSearchQuery] = useState('');
 
-  const filtered =
-    activeCategory === 'all' ? posts : posts.filter((post) => post.category === activeCategory);
+  const trimmedQuery = searchQuery.trim().toLowerCase();
+
+  const filtered = posts.filter((post) => {
+    const matchesCategory = activeCategory === 'all' || post.category === activeCategory;
+    if (!matchesCategory) return false;
+    if (!trimmedQuery) return true;
+    return (
+      post.title.toLowerCase().includes(trimmedQuery) ||
+      post.excerpt.toLowerCase().includes(trimmedQuery)
+    );
+  });
 
   return (
     <div className="space-y-8">
-      {/* Category filter bar (mobile-first: >= 44px touch targets) */}
-      <div
-        role="tablist"
-        aria-label={t('filterLabel')}
-        className="flex flex-wrap items-center gap-2"
-      >
-        {CATEGORIES.map((category) => {
-          const isActive = activeCategory === category;
-          return (
+      {/* Filter and search bar (mobile-first: >= 44px touch targets, >= 16px font on inputs) */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        {/* Category filter bar */}
+        <div
+          role="tablist"
+          aria-label={t('filterLabel')}
+          className="flex flex-wrap items-center gap-2"
+        >
+          {CATEGORIES.map((category) => {
+            const isActive = activeCategory === category;
+            return (
+              <button
+                key={category}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveCategory(category)}
+                className={cn(
+                  'min-h-[44px] rounded-full border px-4 py-2 text-sm font-semibold transition cursor-pointer',
+                  isActive
+                    ? 'border-accent bg-accent text-white shadow-soft'
+                    : 'border-line bg-surface/80 text-fg-muted hover:border-line-strong hover:text-fg',
+                )}
+              >
+                {t(`categories.${category}`)}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Live Search input */}
+        <div className="relative w-full sm:w-72">
+          <label htmlFor={searchInputId} className="sr-only">
+            {t('searchPlaceholder')}
+          </label>
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-fg-subtle" />
+          <input
+            id={searchInputId}
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t('searchPlaceholder')}
+            className="w-full min-h-[44px] rounded-full border border-line bg-surface/90 pl-10 pr-10 text-base sm:text-sm text-fg placeholder:text-fg-subtle transition focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+          />
+          {searchQuery && (
             <button
-              key={category}
               type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => setActiveCategory(category)}
-              className={cn(
-                'min-h-[44px] rounded-full border px-4 py-2 text-sm font-semibold transition cursor-pointer',
-                isActive
-                  ? 'border-accent bg-accent text-white shadow-soft'
-                  : 'border-line bg-surface/80 text-fg-muted hover:border-line-strong hover:text-fg',
-              )}
+              onClick={() => setSearchQuery('')}
+              aria-label={t('clearSearch')}
+              className="absolute right-2.5 top-1/2 flex min-h-[44px] min-w-[32px] -translate-y-1/2 items-center justify-center text-fg-subtle hover:text-fg cursor-pointer"
             >
-              {t(`categories.${category}`)}
+              <X className="size-4" />
             </button>
-          );
-        })}
+          )}
+        </div>
       </div>
 
       {/* Article cards */}
       {filtered.length === 0 ? (
-        <div className="rounded-card border border-line bg-surface/70 p-8 text-center text-sm text-fg-muted">
-          {t('emptyCategory')}
+        <div className="rounded-card border border-line bg-surface/70 p-8 text-center text-sm text-fg-muted space-y-3">
+          <p>{trimmedQuery ? t('noSearchResults') : t('emptyCategory')}</p>
+          {trimmedQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="inline-flex min-h-[44px] items-center justify-center rounded-full border border-line bg-surface px-4 py-2 text-xs font-semibold text-fg hover:border-line-strong cursor-pointer"
+            >
+              {t('clearSearch')}
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid gap-5 sm:gap-6">
           {filtered.map((post, index) => {
-            const isFeatured = activeCategory === 'all' && index === 0;
+            const isFeatured = activeCategory === 'all' && !trimmedQuery && index === 0;
             return (
               <article
                 key={post.slug}

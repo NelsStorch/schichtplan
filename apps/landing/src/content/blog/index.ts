@@ -22,6 +22,7 @@ function localizePost(post: BlogPostDefinition, locale: Locale): LocalizedBlogPo
     version: post.version,
     readingTimeMinutes: post.readingTimeMinutes,
     author: post.author,
+    helpPath: post.helpPath,
     locale,
     title: translation.title,
     excerpt: translation.excerpt,

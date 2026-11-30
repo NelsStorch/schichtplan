@@ -558,6 +558,18 @@
       "release": "Versioni",
       "guide": "Consigli pratici",
       "community": "Community"
-    }
+    },
+    "shareTitle": "Condividi l'articolo",
+    "shareWhatsApp": "WhatsApp",
+    "shareEmail": "E-mail",
+    "shareNative": "Condividi",
+    "copyLink": "Copia link",
+    "linkCopied": "Link copiato!",
+    "relatedHelpTitle": "Guida corrispondente nel centro assistenza",
+    "relatedHelpDescription": "Consulta le istruzioni passo dopo passo per {orgName} direttamente nel centro assistenza.",
+    "openHelpGuide": "Apri la guida",
+    "searchPlaceholder": "Cerca articoli...",
+    "clearSearch": "Cancella ricerca",
+    "noSearchResults": "Nessun articolo trovato per questa ricerca."
   }
 }

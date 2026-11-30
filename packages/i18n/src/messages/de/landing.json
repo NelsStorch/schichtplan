@@ -558,6 +558,18 @@
       "release": "Releases",
       "guide": "Praxis-Tipps",
       "community": "Community"
-    }
+    },
+    "shareTitle": "Beitrag teilen",
+    "shareWhatsApp": "WhatsApp",
+    "shareEmail": "E-Mail",
+    "shareNative": "Teilen",
+    "copyLink": "Link kopieren",
+    "linkCopied": "Link kopiert!",
+    "relatedHelpTitle": "Passende Anleitung im Hilfe-Center",
+    "relatedHelpDescription": "Schritt-für-Schritt-Anleitung für {orgName} direkt im Hilfe-Center nachlesen.",
+    "openHelpGuide": "Anleitung öffnen",
+    "searchPlaceholder": "Beiträge durchsuchen...",
+    "clearSearch": "Suche zurücksetzen",
+    "noSearchResults": "Keine Beiträge für diese Suche gefunden."
   }
 }

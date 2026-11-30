@@ -3,9 +3,11 @@ import { notFound } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   Building2,
   Calendar,
   Clock,
+  ExternalLink,
   Info,
   LifeBuoy,
   Lightbulb,
@@ -24,6 +26,7 @@ import {
 import { buttonClasses, cn } from '@schichtplan/ui';
 import { getRequestOrigin, ogImage } from '@schichtplan/ui/og';
 import { BlogLayoutShell } from '@/components/blog/BlogLayoutShell';
+import { BlogShareButtons } from '@/components/blog/BlogShareButtons';
 import {
   formatBlogDate,
   getAdjacentBlogPosts,
@@ -155,6 +158,24 @@ function renderBlock(block: BlogBlock, index: number) {
         </aside>
       );
     }
+    case 'image':
+      return (
+        <figure key={index} className="my-6 space-y-2">
+          <div className="overflow-hidden rounded-card border border-line bg-surface-2/60">
+            <img
+              src={block.src}
+              alt={block.alt}
+              loading="lazy"
+              className="w-full h-auto object-cover max-h-[520px]"
+            />
+          </div>
+          {block.caption && (
+            <figcaption className="text-center text-xs text-fg-subtle">
+              {block.caption}
+            </figcaption>
+          )}
+        </figure>
+      );
   }
 }
 
@@ -275,6 +296,46 @@ export default async function BlogPostPage({
           {post.body.map((block, index) => renderBlock(block, index))}
         </div>
 
+        {/* Related Help Guide from hilfe.<domain> */}
+        {post.helpPath && (
+          <section className="rounded-card border border-accent/25 bg-surface/90 p-5 sm:p-6 transition hover:border-accent/40">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-start gap-3.5">
+                <div className="rounded-full bg-accent/10 p-2 text-accent shrink-0 mt-0.5">
+                  <BookOpen className="size-5" />
+                </div>
+                <div className="space-y-1">
+                  <p className="font-display text-base font-bold text-fg">
+                    {t('blog.relatedHelpTitle')}
+                  </p>
+                  <p className="text-sm leading-relaxed text-fg-muted">
+                    {t('blog.relatedHelpDescription', { orgName: org.name })}
+                  </p>
+                </div>
+              </div>
+              <a
+                href={helpUrl(post.helpPath, host || org.domain, locale)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonClasses({
+                  variant: 'secondary',
+                  size: 'md',
+                  className: 'shrink-0 justify-center gap-2 font-semibold min-h-[44px]',
+                })}
+              >
+                <span>{t('blog.openHelpGuide')}</span>
+                <ExternalLink className="size-4" />
+              </a>
+            </div>
+          </section>
+        )}
+
+        {/* Social Share Buttons */}
+        <BlogShareButtons
+          url={`${origin}${blogPostPath(locale, slug)}`}
+          title={post.title}
+        />
+
         {/* Adjacent Posts Navigation */}
         {(newer || older) && (
           <nav
@@ -336,7 +397,7 @@ export default async function BlogPostPage({
               <span>{t('header.createUnit', vocab)}</span>
             </a>
             <a
-              href={helpUrl('/', host, locale)}
+              href={helpUrl(post.helpPath || '/', host || org.domain, locale)}
               className={buttonClasses({
                 variant: 'secondary',
                 size: 'md',

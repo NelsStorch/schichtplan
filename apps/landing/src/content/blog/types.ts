@@ -6,7 +6,15 @@ export type BlogBlock =
   | { type: 'paragraph'; text: string }
   | { type: 'heading'; text: string }
   | { type: 'list'; items: { title?: string; text: string }[] }
-  | { type: 'callout'; tone?: 'info' | 'tip'; title: string; text: string };
+  | { type: 'callout'; tone?: 'info' | 'tip'; title: string; text: string }
+  | {
+      type: 'image';
+      src: string;
+      alt: string;
+      caption?: string;
+      width?: number;
+      height?: number;
+    };
 
 export interface BlogPostTranslation {
   title: string;
@@ -23,6 +31,8 @@ export interface BlogPostDefinition {
   version?: string;
   readingTimeMinutes: number;
   author: string;
+  /** Optionaler relativer Pfad zur passenden Anleitung im Hilfe-Center, z. B. "/ok/schichten-planen/" */
+  helpPath?: string;
   translations: Record<Locale, BlogPostTranslation>;
 }
 
@@ -33,6 +43,7 @@ export interface LocalizedBlogPost {
   version?: string;
   readingTimeMinutes: number;
   author: string;
+  helpPath?: string;
   locale: Locale;
   title: string;
   excerpt: string;

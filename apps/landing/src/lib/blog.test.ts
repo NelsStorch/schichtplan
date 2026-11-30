@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { LOCALES } from '@schichtplan/i18n';
+import { helpUrl } from '@schichtplan/shared';
 import {
   formatBlogDate,
   getAdjacentBlogPosts,
   getAllBlogPosts,
   getAllBlogSlugs,
   getBlogPostBySlug,
+  type BlogBlock,
 } from '@/content/blog';
 import { buildBlogRssXml, escapeXml } from '@/app/blog/feed.xml/route';
 
@@ -29,6 +31,47 @@ describe('Blog content & RSS', () => {
         expect(post?.body.length).toBeGreaterThan(0);
       }
     }
+  });
+
+  it('liefert definierte helpPaths und generiert korrekte Hilfe-URLs je Verband', () => {
+    const releasePost = getBlogPostBySlug('release-3-1-live-updates', 'de');
+    expect(releasePost?.helpPath).toBe('/ok/schichten-planen/');
+
+    const cateringPost = getBlogPostBySlug('qr-checkin-verpflegungsbons', 'de');
+    expect(cateringPost?.helpPath).toBe('/helfen/einchecken/');
+
+    const privacyPost = getBlogPostBySlug('datenschutz-helferlisten', 'de');
+    expect(privacyPost?.helpPath).toBe('/wissen/wer-sieht-was/');
+
+    // URL-Generierung je Verbands-Domain und Sprache
+    expect(helpUrl(releasePost?.helpPath, 'cevi-schichtplan.ch', 'de')).toBe(
+      'https://hilfe.cevi-schichtplan.ch/ok/schichten-planen/',
+    );
+    expect(helpUrl(releasePost?.helpPath, 'pfadi-schichtplan.ch', 'fr')).toBe(
+      'https://hilfe.pfadi-schichtplan.ch/fr/ok/schichten-planen/',
+    );
+    expect(helpUrl(releasePost?.helpPath, 'jubla-schichtplan.ch', 'it')).toBe(
+      'https://hilfe.jubla-schichtplan.ch/it/ok/schichten-planen/',
+    );
+    expect(helpUrl(releasePost?.helpPath, 'vereins-schichtplan.ch', 'en')).toBe(
+      'https://hilfe.vereins-schichtplan.ch/en/ok/schichten-planen/',
+    );
+
+    // Lokale Entwicklung mit Verbands-Subdomain
+    expect(helpUrl(releasePost?.helpPath, 'jubla.localhost:3001', 'de')).toBe(
+      'https://hilfe.jubla-schichtplan.ch/ok/schichten-planen/',
+    );
+  });
+
+  it('unterstützt Bild-Blöcke im BlogBlock Typen-Schema', () => {
+    const imageBlock: BlogBlock = {
+      type: 'image',
+      src: '/images/screenshots/live-updates.png',
+      alt: 'Live-Aktualisierung im Schichtplan',
+      caption: 'Ansicht der Echtzeit-Synchronisation',
+    };
+    expect(imageBlock.type).toBe('image');
+    expect(imageBlock.src).toBe('/images/screenshots/live-updates.png');
   });
 
   it('findet benachbarte Beiträge korrekt', () => {

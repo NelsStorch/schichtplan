@@ -7,6 +7,7 @@ export const release31LiveUpdatesPost: BlogPostDefinition = {
   version: '3.1',
   readingTimeMinutes: 2,
   author: 'Schichtplan Team',
+  helpPath: '/ok/schichten-planen/',
   translations: {
     de: {
       title: 'Release 3.1: Schichten in Echtzeit aktualisieren',

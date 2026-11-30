@@ -6,6 +6,7 @@ export const datenschutzHelferlistenPost: BlogPostDefinition = {
   category: 'community',
   readingTimeMinutes: 3,
   author: 'Schichtplan Team',
+  helpPath: '/wissen/wer-sieht-was/',
   translations: {
     de: {
       title: 'Warum offene Excel-Listen für Helfer*innen heikel sind',
