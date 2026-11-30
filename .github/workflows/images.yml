@@ -1,17 +1,12 @@
 # Baut und veroeffentlicht die 6 Produktions-Images fuer das K3s-Cluster auf ghcr.io.
-# Laeuft automatisch bei Pushes auf main sowie manuell via workflow_dispatch.
+# Startet erst nach erfolgreichem CI-Lauf auf main (oder manuell via workflow_dispatch).
 name: Build & Publish Images (GHCR)
 
 on:
-  push:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
     branches: [main]
-    paths:
-      - 'apps/**'
-      - 'packages/**'
-      - 'hilfe/**'
-      - 'package.json'
-      - 'package-lock.json'
-      - '.github/workflows/images.yml'
   workflow_dispatch:
 
 concurrency:
@@ -24,6 +19,7 @@ permissions:
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -47,6 +43,7 @@ jobs:
       - name: Repository auschecken
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
 
       - name: Docker Buildx einrichten
@@ -62,7 +59,8 @@ jobs:
       - name: Kurzen Git-SHA bestimmen
         id: meta
         run: |
-          echo "sha_short=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+          SHA="${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}"
+          echo "sha_short=${SHA::12}" >> "$GITHUB_OUTPUT"
           echo "repo_lower=$(echo '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
 
       - name: Image bauen und pushen (${{ matrix.name }})
