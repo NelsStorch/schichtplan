@@ -13,9 +13,10 @@ import {
 } from "@schichtplan/shared";
 import { umamiEnabled } from "@schichtplan/ui";
 import { getRequestOrigin } from "@schichtplan/ui/og";
-import { LEGAL_ROBOTS, LegalPage, List, Section } from "@/components/LegalPage";
+import { LegalPage, List, Section } from "@/components/LegalPage";
 import { ContactReveal } from "./ContactReveal";
 import { landingPageMetadata } from "@/lib/ogPages";
+import { LEGAL_ROBOTS } from "@/lib/legalRobots";
 import { termInSentence } from "@/lib/landingVocab";
 
 export async function generateMetadata({

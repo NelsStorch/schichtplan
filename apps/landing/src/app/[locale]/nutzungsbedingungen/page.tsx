@@ -6,8 +6,9 @@ import { DEFAULT_LOCALE, type Locale } from "@schichtplan/i18n";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { getOrganization } from "@schichtplan/shared";
 import { getRequestOrigin } from "@schichtplan/ui/og";
-import { LEGAL_ROBOTS, LegalPage, List, Section } from "@/components/LegalPage";
+import { LegalPage, List, Section } from "@/components/LegalPage";
 import { landingPageMetadata } from "@/lib/ogPages";
+import { LEGAL_ROBOTS } from "@/lib/legalRobots";
 
 export async function generateMetadata({
   params,

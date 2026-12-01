@@ -116,12 +116,3 @@ export function List({ children }: { children: ReactNode }) {
     </ul>
   );
 }
-
-/** Rechtsseiten: nicht in Suchmaschinen, keine Kopie im Cache */
-export const LEGAL_ROBOTS = {
-  index: false,
-  follow: false,
-  nocache: true,
-  noarchive: true,
-  'max-snippet': 0,
-} as const;

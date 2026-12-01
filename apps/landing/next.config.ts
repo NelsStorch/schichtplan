@@ -62,6 +62,12 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.join(__dirname, '../..'),
   },
+  async redirects() {
+    return [
+      // Google kennt diese Adresse (404 in der Search Console), das englische Impressum liegt unter /en/legal
+      { source: '/en/imprint', destination: '/en/legal', permanent: true },
+    ];
+  },
   async headers() {
     return [
       {
