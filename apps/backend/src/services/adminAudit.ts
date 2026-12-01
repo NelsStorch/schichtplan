@@ -9,7 +9,7 @@ import { escapeHtml, sendGenericEmail } from './email.js';
 import { usableEmail } from '../routes/eventMessages.js';
 import { formatZurichDateTime } from '@schichtplan/shared';
 
-export type AdminAuditTarget = 'USER' | 'DEPARTMENT' | 'EVENT';
+export type AdminAuditTarget = 'USER' | 'DEPARTMENT' | 'EVENT' | 'SURVIVAL_TIP';
 
 export interface AdminAuditEntry {
   action: string;

@@ -23,7 +23,7 @@ export const EventListQuerySchema = z.object({
 
 export const AuditQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
-  targetType: z.enum(['USER', 'DEPARTMENT', 'EVENT']).optional(),
+  targetType: z.enum(['USER', 'DEPARTMENT', 'EVENT', 'SURVIVAL_TIP']).optional(),
   targetId: z.string().max(100).optional(),
   since: z.string().optional(),
   until: z.string().optional(),

@@ -52,6 +52,9 @@ const actionLabels: Record<string, string> = {
   USER_PASSWORD_RESET_LINK_GENERATE: 'Notfall-Reset-Link erstellt',
   USER_TWO_FACTOR_RESET: 'Zwei-Faktor zurückgesetzt',
   DEPARTMENT_STUFEN_SYNC: 'Stufen mit Hitobito abgeglichen',
+  SURVIVAL_TIP_CREATE: '404-Weisheit angelegt',
+  SURVIVAL_TIP_UPDATE: '404-Weisheit geändert',
+  SURVIVAL_TIP_DELETE: '404-Weisheit gelöscht',
 };
 
 function ActionIcon({ action }: { action: string }) {

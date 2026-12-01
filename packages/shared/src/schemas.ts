@@ -885,3 +885,15 @@ export const RedeemPhysicalTokenSchema = z.object({
   staffPin: z.string().trim().optional(),
 });
 export type RedeemPhysicalTokenInput = z.infer<typeof RedeemPhysicalTokenSchema>;
+
+/**
+ * Überlebensweisheit der 404-Seite (Admin-Portal). `organizations` leer = alle Verbände,
+ * `locale` null = alle Sprachen.
+ */
+export const SurvivalTipInputSchema = z.object({
+  text: z.string().trim().min(3, 'Text ist zu kurz').max(300, 'Maximal 300 Zeichen'),
+  organizations: z.array(z.enum(['CEVI', 'PFADI', 'JUBLA', 'OTHER'])).max(4).default([]),
+  locale: LocaleSchema.nullable().default(null),
+  isActive: z.boolean().default(true),
+});
+export type SurvivalTipInput = z.infer<typeof SurvivalTipInputSchema>;

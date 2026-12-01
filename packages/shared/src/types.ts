@@ -1347,3 +1347,16 @@ export interface TwoFactorStatusDto {
   /** Noch nicht verwendete Wiederherstellungscodes */
   recoveryCodesLeft: number;
 }
+
+/** Überlebensweisheit der 404-Seite, wie sie das Admin-Portal verwaltet */
+export interface SurvivalTipDto {
+  id: string;
+  text: string;
+  /** Leer = alle Verbände */
+  organizations: OrganizationType[];
+  /** null = alle Sprachen */
+  locale: AppLocale | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}

@@ -53,6 +53,7 @@ Diese API-Dokumentation wird vollständig **lokal ohne externe CDNs, Web-Fonts o
         { name: 'Kalender', description: 'Persönliche iCal/Webcal-Kalender-Abonnements' },
         { name: 'Uploads', description: 'Upload und Auslieferung von Abteilungslogos und Eventbannern' },
         { name: 'Statistik', description: 'Anonyme UI- und Nutzungsmetriken' },
+        { name: 'Allgemein', description: 'Öffentliche Inhalte ohne Anmeldung, z. B. Texte der 404-Seite' },
         { name: 'Administration', description: 'Globale Plattformverwaltung für Systemadministratoren' },
       ],
       components: {

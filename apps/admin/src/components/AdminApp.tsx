@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   ShieldAlert,
+  Sparkles,
   Users,
 } from 'lucide-react';
 import {
@@ -56,6 +57,7 @@ import { DepartmentDialog } from './DepartmentDialog';
 import { DepartmentsPanel } from './DepartmentsPanel';
 import { EventsPanel } from './EventsPanel';
 import { StatsPanel } from './StatsPanel';
+import { SurvivalTipsPanel } from './SurvivalTipsPanel';
 import { UserDialog } from './UserDialog';
 import { UsersPanel } from './UsersPanel';
 
@@ -360,6 +362,12 @@ const TABS: { id: AdminTab; label: string; icon: React.ReactNode; intro: string 
     icon: <History aria-hidden />,
     intro: 'Jede Änderung im Admin-Portal: wer, wann, was. Einträge lassen sich nicht ändern oder löschen.',
   },
+  {
+    id: 'weisheiten',
+    label: 'Weisheiten',
+    icon: <Sparkles aria-hidden />,
+    intro: 'Überlebensweisheiten der 404-Seite: eigene Texte für einen, mehrere oder alle Verbände.',
+  },
 ];
 
 /** Bereiche mit Verbandsfilter (Statistik und Protokoll gelten immer für alle) */
@@ -661,6 +669,7 @@ function AdminHome({
           onOpenUserById={handleOpenUserById}
         />
       )}
+      {tab === 'weisheiten' && <SurvivalTipsPanel />}
       {tab === 'personen' && (
         <UsersPanel
           key={usersReload}

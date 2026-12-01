@@ -14,6 +14,7 @@ import {
   Mail,
   Plus,
   Search,
+  Sparkles,
   Users,
   X,
 } from 'lucide-react';
@@ -119,6 +120,7 @@ export function CommandPalette({
     { id: 'nav-personen', label: 'Zu Personen wechseln', icon: <Users />, action: () => onNavigate('personen') },
     { id: 'nav-statistik', label: 'Zur Statistik wechseln', icon: <ChartColumn />, action: () => onNavigate('statistik') },
     { id: 'nav-protokoll', label: 'Zum Protokoll wechseln', icon: <History />, action: () => onNavigate('protokoll') },
+    { id: 'nav-weisheiten', label: 'Zu den 404-Weisheiten wechseln', icon: <Sparkles />, action: () => onNavigate('weisheiten') },
     ...(onCreateDepartment
       ? [{ id: 'action-create-dept', label: 'Neue Abteilung anlegen', icon: <Plus />, action: onCreateDepartment }]
       : []),

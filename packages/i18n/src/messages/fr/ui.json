@@ -138,7 +138,8 @@
     "wisdom9": "Il n’y a pas de mauvais temps pour les bénévoles – seulement des pèlerines trop fines.",
     "wisdom10": "Conseil de la direction du camp : suis toujours les marques de craie rouge sur les arbres.",
     "wisdom11": "Le meilleur créneau est celui où il y a du gâteau gratuit et du thé chaud à la fin.",
-    "wisdomTitle": "Sagesse de survie n° {number}",
+    "wisdomTitle": "Sagesse de survie {org} n° {number}",
+    "wisdomTitleNeutral": "Sagesse de survie n° {number}",
     "nextTip": "Conseil suivant",
     "nextWisdomLabel": "Afficher la sagesse suivante",
     "next": "Suivant"

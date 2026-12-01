@@ -138,7 +138,8 @@
     "wisdom9": "There’s no bad weather for helpers – only rain capes that are too thin.",
     "wisdom10": "Tip from the camp leaders: always follow the red chalk marks on the trees.",
     "wisdom11": "The best shift is the one that ends with free cake and hot tea.",
-    "wisdomTitle": "Survival wisdom #{number}",
+    "wisdomTitle": "{org} survival wisdom #{number}",
+    "wisdomTitleNeutral": "Survival wisdom #{number}",
     "nextTip": "Next tip",
     "nextWisdomLabel": "Show next wisdom",
     "next": "Next"

@@ -956,3 +956,18 @@ model CateringToken {
   @@index([qrCode])
   @@map("catering_tokens")
 }
+
+/// Überlebensweisheiten der 404-Seite, im Admin-Portal gepflegt. Ergänzen die eingebauten Texte.
+/// `organizations` leer = alle Verbände, `locale` null = alle Sprachen.
+model SurvivalTip {
+  id            String             @id @default(uuid())
+  text          String
+  organizations OrganizationType[] @default([])
+  locale        Locale?
+  isActive      Boolean            @default(true) @map("is_active")
+  createdAt     DateTime           @default(now()) @map("created_at")
+  updatedAt     DateTime           @updatedAt @map("updated_at")
+
+  @@index([isActive])
+  @@map("survival_tips")
+}

@@ -17,6 +17,7 @@ import statsPlugin from './plugins/stats.js';
 import docsPlugin from './plugins/docs.js';
 
 import healthRoutes from './routes/health.js';
+import survivalTipRoutes from './routes/survivalTips.js';
 import authRoutes from './routes/auth.js';
 import passwordResetRoutes from './routes/passwordReset.js';
 import departmentRoutes from './routes/departments.js';
@@ -271,6 +272,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   // Application routes
   await app.register(healthRoutes);
+  await app.register(survivalTipRoutes);
   await app.register(authRoutes);
   await app.register(passwordResetRoutes);
   await app.register(departmentRoutes);

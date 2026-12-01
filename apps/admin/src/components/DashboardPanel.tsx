@@ -30,7 +30,7 @@ import { formatDate, formatEventRange, fullName } from '../lib/format';
 import { ORGANIZATION_TYPES, matchesOrg, organizationLabel, type OrgFilter } from '../lib/organizations';
 import { LoginMethodBadges } from './LoginMethodBadges';
 
-export type AdminTab = 'uebersicht' | 'abteilungen' | 'anlaesse' | 'personen' | 'statistik' | 'protokoll';
+export type AdminTab = 'uebersicht' | 'abteilungen' | 'anlaesse' | 'personen' | 'statistik' | 'protokoll' | 'weisheiten';
 
 function Stat({ label, value, hint }: { label: string; value?: number; hint?: string }) {
   return (

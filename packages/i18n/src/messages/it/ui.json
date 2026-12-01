@@ -138,7 +138,8 @@
     "wisdom9": "Non esiste brutto tempo per i volontari – solo mantelline troppo sottili.",
     "wisdom10": "Consiglio della direzione del campo: segui sempre i segni di gesso rosso sugli alberi.",
     "wisdom11": "Il turno migliore è quello che finisce con torta gratis e tè caldo.",
-    "wisdomTitle": "Saggezza di sopravvivenza n. {number}",
+    "wisdomTitle": "Saggezza di sopravvivenza {org} n. {number}",
+    "wisdomTitleNeutral": "Saggezza di sopravvivenza n. {number}",
     "nextTip": "Consiglio successivo",
     "nextWisdomLabel": "Mostra la prossima saggezza",
     "next": "Successivo"

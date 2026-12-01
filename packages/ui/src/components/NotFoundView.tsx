@@ -18,6 +18,7 @@ import { BrandLogo } from './BrandLogo';
 import { ThemeToggle } from '../theme/ThemeToggle';
 import { ORGANIZATIONS, getLandingUrl, getOrganization } from '@schichtplan/shared';
 import { useOrganizationSlug } from './OrganizationContext';
+import { useAppLocale } from '../i18n/LocaleSwitcher';
 
 export interface NotFoundAction {
   label: string;
@@ -57,6 +58,11 @@ type WisdomKey = `wisdom${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11}`;
 type ReactionKey = `reaction${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7}`;
 type ParticleKey = `particle${0 | 1 | 2 | 3 | 4}`;
 
+/** Eingebaute Weisheit (Index im Katalog) oder im Admin-Portal gepflegter Text */
+type Wisdom = { kind: 'builtin'; index: number } | { kind: 'custom'; text: string };
+
+const BUILTIN_WISDOMS: Wisdom[] = Array.from({ length: WISDOM_COUNT }, (_, index) => ({ kind: 'builtin', index }));
+
 interface FloatingParticle {
   id: number;
   text: string;
@@ -64,9 +70,10 @@ interface FloatingParticle {
 }
 
 /**
- * Coole, interaktive 404-Seite im Cevi-Lagerfeuer-Stil.
- * Beinhaltet ein animiertes SVG-Lagerfeuer, interaktives «Holz nachlegen» mit
- * Funkenflug-Easter-Egg, rotierende Cevi-Überlebensweisheiten und klare Wegweiser.
+ * Coole, interaktive 404-Seite im Lagerfeuer-Stil, gebrandet für den Verband der Domain
+ * (Cevi, Pfadi, Jubla, Verein). Beinhaltet ein animiertes SVG-Lagerfeuer, interaktives
+ * «Holz nachlegen» mit Funkenflug-Easter-Egg, rotierende Überlebensweisheiten (eingebaute
+ * plus im Admin-Portal gepflegte, siehe /api/survival-tips) und klare Wegweiser.
  */
 export function NotFoundView({
   badge: badgeProp,
@@ -89,7 +96,9 @@ export function NotFoundView({
   const [logs, setLogs] = useState(0);
   const [isFirePumping, setIsFirePumping] = useState(false);
   const [particles, setParticles] = useState<FloatingParticle[]>([]);
+  const [wisdoms, setWisdoms] = useState<Wisdom[]>(BUILTIN_WISDOMS);
   const [wisdomIndex, setWisdomIndex] = useState(0);
+  const locale = useAppLocale();
   const [canGoBack, setCanGoBack] = useState(false);
 
   const orgSlug = useOrganizationSlug();
@@ -108,6 +117,29 @@ export function NotFoundView({
     setWisdomIndex(Math.floor(Math.random() * WISDOM_COUNT));
     setCanGoBack(typeof window !== 'undefined' && window.history.length > 1);
   }, []);
+
+  useEffect(() => {
+    // Im Admin-Portal gepflegte Weisheiten für diesen Verband dazuladen. Ohne API (z. B. lokal) bleibt es bei den eingebauten.
+    let cancelled = false;
+    fetch(`/api/survival-tips?locale=${encodeURIComponent(locale)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { tips?: unknown } | null) => {
+        if (cancelled || !data || !Array.isArray(data.tips)) return;
+        const custom: Wisdom[] = data.tips
+          .filter((text): text is string => typeof text === 'string' && text.trim().length > 0)
+          .map((text) => ({ kind: 'custom', text }));
+        if (custom.length === 0) return;
+        const all = [...BUILTIN_WISDOMS, ...custom];
+        setWisdoms(all);
+        setWisdomIndex(Math.floor(Math.random() * all.length));
+      })
+      .catch(() => {
+        // Netzwerkfehler: eingebaute Weisheiten reichen
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [locale]);
 
   const currentFireReaction = useMemo(() => {
     if (logs === 0) return null;
@@ -131,8 +163,17 @@ export function NotFoundView({
   }, [logs, t]);
 
   const nextWisdom = () => {
-    setWisdomIndex((prev) => (prev + 1) % WISDOM_COUNT);
+    setWisdomIndex((prev) => (prev + 1) % wisdoms.length);
   };
+
+  const currentWisdom = wisdoms[wisdomIndex % wisdoms.length] ?? BUILTIN_WISDOMS[0];
+  const wisdomText =
+    currentWisdom.kind === 'custom' ? currentWisdom.text : t(`wisdom${currentWisdom.index}` as WisdomKey);
+  // Vereine haben keinen Verbandsnamen: neutraler Titel statt «Verein-Überlebensweisheit»
+  const wisdomTitle =
+    org && org.dbType !== 'OTHER'
+      ? t('wisdomTitle', { org: org.orgName, number: (wisdomIndex % wisdoms.length) + 1 })
+      : t('wisdomTitleNeutral', { number: (wisdomIndex % wisdoms.length) + 1 });
 
   const handleBack = () => {
     if (typeof window !== 'undefined') {
@@ -557,13 +598,13 @@ export function NotFoundView({
           </div>
         )}
 
-        {/* 4. Cevi-Überlebensweisheit (interaktives Kärtchen) */}
+        {/* 4. Überlebensweisheit des Verbands (interaktives Kärtchen) */}
         <div className="mt-10 w-full max-w-md animate-fade-up">
           <div className="relative rounded-card border border-dashed border-line-strong bg-surface/75 p-4 sm:p-5 text-left backdrop-blur-sm transition">
             <div className="flex items-center justify-between pb-2 border-b border-line">
               <span className="inline-flex items-center gap-1.5 text-2xs font-bold uppercase tracking-wider text-accent-ink">
                 <Sparkles className="size-3.5 text-amber-500" />
-                {t('wisdomTitle', { number: wisdomIndex + 1 })}
+                {wisdomTitle}
               </span>
               <button
                 type="button"
@@ -577,7 +618,7 @@ export function NotFoundView({
               </button>
             </div>
             <p className="mt-3 text-xs sm:text-sm leading-relaxed text-fg-muted italic">
-              {t(`wisdom${wisdomIndex}` as WisdomKey)}
+              {wisdomText}
             </p>
           </div>
         </div>
