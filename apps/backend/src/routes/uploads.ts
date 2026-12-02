@@ -18,7 +18,7 @@ const MAX_FILE_SIZE = 6 * 1024 * 1024; // 6 MB
 // Base64 braucht 4/3 der Grösse, dazu etwas JSON drumherum. Nur diese Route darf so grosse Bodies annehmen.
 const UPLOAD_BODY_LIMIT = Math.ceil((MAX_FILE_SIZE * 4) / 3) + 64 * 1024;
 // Pro Person höchstens 30 Uploads pro Stunde (Logos und Banner ändern sich selten)
-const uploadLimiter = createRateLimiter(60 * 60 * 1000, 30);
+const uploadLimiter = createRateLimiter('uploads.uploadLimiter', 60 * 60 * 1000, 30);
 
 const UploadRequestBodySchema = z.object({
   filename: z.string().optional().describe('Dateiname des Bildes (z. B. logo.png)'),
@@ -103,7 +103,7 @@ const uploadRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.fail(403, 'upload.forbidden');
       }
 
-      if (uploadLimiter.hit(request.user.id)) {
+      if (await uploadLimiter.hit(request.user.id)) {
         return reply.fail(429, 'upload.tooMany');
       }
 

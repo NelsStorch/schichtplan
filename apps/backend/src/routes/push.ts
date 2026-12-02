@@ -21,9 +21,9 @@ import { createRateLimiter } from '../services/rateLimit.js';
 import { getCookieDomain } from '../services/authSession.js';
 
 // Max 5 test notifications per user within 5 minutes
-const testPushLimiter = createRateLimiter(5 * 60 * 1000, 5);
+const testPushLimiter = createRateLimiter('push.testPushLimiter', 5 * 60 * 1000, 5);
 // Erneuern ohne Anmeldung (aus dem Service Worker): höchstens 20 pro Stunde und IP
-const resubscribeLimiter = createRateLimiter(60 * 60 * 1000, 20);
+const resubscribeLimiter = createRateLimiter('push.resubscribeLimiter', 60 * 60 * 1000, 20);
 
 const PUSH_DEVICE_COOKIE =
   process.env.COOKIE_NAME === 'token_dev' ? 'push_sub_dev' : 'push_sub_id';
@@ -361,7 +361,7 @@ const pushRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      if (resubscribeLimiter.hit(`ip:${request.ip}`)) {
+      if (await resubscribeLimiter.hit(`ip:${request.ip}`)) {
         return reply.fail(429, 'generic.tooManyRequestsShort');
       }
       const { oldEndpoint, endpoint, keys } = request.body as z.output<typeof PushResubscribeSchema>;
@@ -399,7 +399,7 @@ const pushRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const userId = request.user.id;
-      if (testPushLimiter.hit(userId)) {
+      if (await testPushLimiter.hit(userId)) {
         return reply.fail(429, 'push.testThrottled');
       }
 

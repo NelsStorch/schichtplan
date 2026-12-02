@@ -1,4 +1,5 @@
 import { EventEmitter } from 'node:events';
+import { onClusterMessage, publishCluster } from './clusterBus.js';
 
 export type LiveEventType = 'SLOT_UPDATED' | 'SHIFT_CHANGED' | 'EVENT_CHANGED';
 
@@ -20,7 +21,8 @@ export interface LiveEventNotifyOptions {
 export class LiveEventsBus {
   private emitter = new EventEmitter();
 
-  constructor() {
+  /** Nur der gemeinsame Bus der App verteilt über den Cluster (Test-Instanzen bleiben lokal) */
+  constructor(private readonly clusterEnabled = false) {
     // Erhöhe max listeners, da viele Browser-Tabs gleichzeitig zuhören können
     this.emitter.setMaxListeners(2000);
   }
@@ -53,6 +55,13 @@ export class LiveEventsBus {
             timestamp: Date.now(),
           };
 
+    this.emitLocal(payload);
+    // Die anderen Backend-Instanzen haben eigene SSE-Clients: Signal über den Cluster-Bus weitergeben
+    if (this.clusterEnabled) publishCluster({ kind: 'live', payload });
+  }
+
+  /** Nur an die Clients dieses Prozesses (auch für Signale, die von anderen Instanzen kommen) */
+  emitLocal(payload: LiveEventPayload): void {
     this.emitter.emit(`event:${payload.slug}`, payload);
     if (payload.departmentId) {
       this.emitter.emit(`event:${payload.departmentId}:${payload.slug}`, payload);
@@ -87,4 +96,8 @@ export class LiveEventsBus {
   }
 }
 
-export const liveEvents = new LiveEventsBus();
+export const liveEvents = new LiveEventsBus(true);
+
+onClusterMessage('live', ({ payload }) => {
+  if (payload && typeof payload.slug === 'string') liveEvents.emitLocal(payload);
+});

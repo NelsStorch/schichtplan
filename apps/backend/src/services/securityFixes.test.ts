@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CreateEventSchema, STAFF_PIN_MIN_LENGTH, UpdateEventSchema } from '@schichtplan/shared';
 import { isAllowedPushEndpoint, purgeDisallowedPushSubscriptions } from './webPush.js';
 import { canChangeOwnEmail } from './profileUpdate.js';
-import { createRateLimiter } from './rateLimit.js';
+import { createMemoryRateLimiter as createRateLimiter } from './rateLimit.js';
 import { claimCeviNameAttempt, releaseCeviNameAttempt } from './nicknameLogin.js';
 import { tenantHeaderAllowed } from '../plugins/tenant.js';
 import { cateringBaseUrl } from '../routes/catering.js';
@@ -85,15 +85,15 @@ describe('Versuchsbremse undo', () => {
 });
 
 describe('Cevi-Name-Bremse', () => {
-  it('zählt sofort und sperrt nach 8 Fehlversuchen, Treffer zählen nicht', () => {
+  it('zählt sofort und sperrt nach 8 Fehlversuchen, Treffer zählen nicht', async () => {
     const dep = `dep-${Math.random()}`;
-    for (let i = 0; i < 8; i++) expect(claimCeviNameAttempt(dep, 'Flitz')).toBe(false);
-    expect(claimCeviNameAttempt(dep, 'flitz ')).toBe(true);
+    for (let i = 0; i < 8; i++) expect(await claimCeviNameAttempt(dep, 'Flitz')).toBe(false);
+    expect(await claimCeviNameAttempt(dep, 'flitz ')).toBe(true);
 
     const other = `dep-${Math.random()}`;
     for (let i = 0; i < 20; i++) {
-      expect(claimCeviNameAttempt(other, 'Wirbel')).toBe(false);
-      releaseCeviNameAttempt(other, 'Wirbel');
+      expect(await claimCeviNameAttempt(other, 'Wirbel')).toBe(false);
+      await releaseCeviNameAttempt(other, 'Wirbel');
     }
   });
 });

@@ -22,9 +22,9 @@ import { trackUsage } from '../services/usageStats.js';
 export const PASSWORD_RESET_TTL_HOURS = 1;
 
 /** Höchstens 10 Anfragen pro IP und Stunde (gegen Mail-Bomben) */
-const requestsByIp = createRateLimiter(60 * 60 * 1000, 10);
+const requestsByIp = createRateLimiter('passwordReset.requestsByIp', 60 * 60 * 1000, 10);
 /** Höchstens 30 Versuche pro IP in 10 Minuten, ein Token einzulösen */
-const confirmsByIp = createRateLimiter(10 * 60 * 1000, 30);
+const confirmsByIp = createRateLimiter('passwordReset.confirmsByIp', 10 * 60 * 1000, 30);
 
 export function hashResetToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
@@ -46,7 +46,7 @@ const passwordResetRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      if (requestsByIp.hit(request.ip)) {
+      if (await requestsByIp.hit(request.ip)) {
         return reply.status(429).send({ error: request.t('auth.rateLimited'), code: 'RATE_LIMITED' });
       }
       const input = request.body as z.output<typeof RequestPasswordResetSchema>;
@@ -108,7 +108,7 @@ const passwordResetRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      if (confirmsByIp.hit(request.ip)) {
+      if (await confirmsByIp.hit(request.ip)) {
         return reply.status(429).send({ error: request.t('auth.rateLimited'), code: 'RATE_LIMITED' });
       }
       const input = request.body as z.output<typeof ResetPasswordSchema>;

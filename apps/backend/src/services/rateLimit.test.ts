@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createRateLimiter } from './rateLimit.js';
+import { createMemoryRateLimiter as createRateLimiter } from './rateLimit.js';
 
 describe('createRateLimiter', () => {
   it('meldet erst den Versuch über dem Limit', () => {

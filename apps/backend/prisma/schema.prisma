@@ -258,6 +258,7 @@ model User {
   emailVerificationTokens EmailVerificationToken[]
   passwordResetTokens     PasswordResetToken[]
   twoFactorRecoveryCodes  TwoFactorRecoveryCode[]
+  pendingAccountLinks     PendingAccountLink[]
   contactForEvents        Event[]            @relation("EventContactUser")
   contactForDepartments   Department[]       @relation("DepartmentContactUser")
   shiftResponsibles       ShiftResponsible[]
@@ -850,6 +851,45 @@ model TwoFactorRecoveryCode {
 
   @@index([userId])
   @@map("two_factor_recovery_codes")
+}
+
+/// Versuchsbremsen, die alle Backend-Instanzen teilen (services/rateLimit.ts). Ein Eintrag pro Versuch,
+/// key = «Bremse:SHA-256(Schlüssel)», also nie E-Mail oder IP im Klartext. Alte Einträge räumt ein Job weg.
+model RateLimitHit {
+  id    BigInt   @id @default(autoincrement())
+  key   String
+  hitAt DateTime @default(now()) @map("hit_at")
+
+  @@index([key, hitAt])
+  @@index([hitAt])
+  @@map("rate_limit_hits")
+}
+
+/// Hintergrund-Jobs: Wer einen Lauf beansprucht, trägt den Start ein und hält ihn bis locked_until
+/// (services/jobLock.ts). So läuft jeder Job im ganzen Cluster einmal pro Intervall.
+model JobRun {
+  name           String    @id
+  lastStartedAt  DateTime? @map("last_started_at")
+  lastFinishedAt DateTime? @map("last_finished_at")
+  lockedUntil    DateTime? @map("locked_until")
+
+  @@map("job_runs")
+}
+
+/// Cevi.DB-Login, der auf ein Passwort-Konto mit gleicher E-Mail trifft und auf die Passwort-Bestätigung
+/// wartet (services/authSession.ts). Nur der Hash des Cookie-Tokens wird gespeichert, läuft nach 15 Min. ab.
+model PendingAccountLink {
+  tokenHash      String   @id @map("token_hash")
+  userId         String   @map("user_id")
+  data           Json
+  failedAttempts Int      @default(0) @map("failed_attempts")
+  expiresAt      DateTime @map("expires_at")
+  createdAt      DateTime @default(now()) @map("created_at")
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([userId])
+  @@map("pending_account_links")
 }
 
 model RevokedToken {

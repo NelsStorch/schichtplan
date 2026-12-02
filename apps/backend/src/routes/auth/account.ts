@@ -35,7 +35,7 @@ function isInviteAlreadyUsed(err: unknown): boolean {
 }
 
 /** Bremse gegen das Durchprobieren des aktuellen Passworts bei der Passwort-Änderung (pro Konto) */
-const passwordChangeFailures = createRateLimiter(15 * 60 * 1000, 10);
+const passwordChangeFailures = createRateLimiter('account.passwordChangeFailures', 15 * 60 * 1000, 10);
 
 import {
   loadUserDto,
@@ -174,14 +174,14 @@ const accountRoutes: FastifyPluginAsync = async (fastify) => {
         if (!input.currentPassword) {
           return reply.fail(400, 'account.currentPasswordRequired', undefined, { code: 'CURRENT_PASSWORD_REQUIRED' });
         }
-        if (passwordChangeFailures.hit(user.id)) {
+        if (await passwordChangeFailures.hit(user.id)) {
           return reply.fail(429, 'generic.tooManyAttempts', undefined, { code: 'RATE_LIMITED' });
         }
         const matches = await bcrypt.compare(input.currentPassword, user.passwordHash);
         if (!matches) {
           return reply.fail(401, 'account.currentPasswordWrong', undefined, { code: 'CURRENT_PASSWORD_WRONG' });
         }
-        passwordChangeFailures.undo(user.id);
+        await passwordChangeFailures.undo(user.id);
       }
 
       const passwordHash = await bcrypt.hash(input.newPassword, 10);

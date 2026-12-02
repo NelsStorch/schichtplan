@@ -7,19 +7,43 @@ import { REMINDER_INTERVAL_MS, sendDueShiftReminders } from './services/shiftRem
 import { isDatabaseOverloadError, sendServerAlert } from './services/serverAlert.js';
 import { STATS_MAINTENANCE_INTERVAL_MS, runStatsMaintenance } from './services/statsMaintenance.js';
 import { trackUsage } from './services/usageStats.js';
-import { runExclusive } from './services/jobLock.js';
+import { JOB_TICK_MS, runExclusive } from './services/jobLock.js';
 import { UNVERIFIED_CLEANUP_INTERVAL_MS, deleteExpiredUnverifiedAccounts } from './services/unverifiedAccounts.js';
 import { purgeDisallowedPushSubscriptions } from './services/webPush.js';
 import { DATA_RETENTION_INTERVAL_MS, runDataRetention } from './services/dataRetention.js';
+import { SHARED_STATE_CLEANUP_INTERVAL_MS, cleanupSharedState } from './services/sharedStateCleanup.js';
 
 const PORT = parseInt(process.env.PORT || '4000', 10);
 const HOST = process.env.HOST || '0.0.0.0';
 
+/** Push-Abos mit unerlaubten Adressen: Altlast, einmal pro Tag im ganzen Cluster prüfen reicht */
+const PUSH_ENDPOINT_PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+/** DB-Aussetzer (DNS, Neustart, Backup, CNPG-Failover) erst melden, wenn sie so lange anhalten */
+const DB_OUTAGE_BEFORE_ALERT_MS = 30 * 60 * 1000;
+
+type App = Awaited<ReturnType<typeof buildApp>>;
+
+/**
+ * Hintergrund-Jobs bei mehreren Backend-Instanzen: Jede Instanz fragt jede Minute (JOB_TICK_MS), ob ein
+ * Job fällig ist. Ob er läuft, entscheidet runExclusive über die Tabelle job_runs: höchstens einmal pro
+ * Intervall im ganzen Cluster und nie gleichzeitig (services/jobLock.ts).
+ */
+function startTicker(app: App, task: () => unknown, firstDelayMs: number) {
+  const timer = setInterval(task, JOB_TICK_MS);
+  timer.unref();
+  const first = setTimeout(task, firstDelayMs);
+  first.unref();
+  app.addHook('onClose', async () => {
+    clearInterval(timer);
+    clearTimeout(first);
+  });
+}
+
 async function main() {
   const app = await buildApp();
 
-  // Docker stoppt alte Container beim Deploy mit SIGTERM: laufende Anfragen fertig beantworten,
-  // DB-Verbindungen schliessen, dann beenden (nach 10 s spätestens, Docker killt nach 10 s ohnehin)
+  // Kubernetes stoppt alte Pods beim Rollout mit SIGTERM: laufende Anfragen fertig beantworten,
+  // DB-Verbindungen schliessen, dann beenden (nach 9 s spätestens, terminationGracePeriodSeconds ist höher)
   let closing = false;
   for (const signal of ['SIGTERM', 'SIGINT'] as const) {
     process.once(signal, () => {
@@ -40,16 +64,19 @@ async function main() {
   // Erinnerungs-Mails vor Schichten: nur wenn ausdrücklich eingeschaltet. Hooks müssen vor
   // listen() registriert sein (danach wirft Fastify FST_ERR_INSTANCE_ALREADY_LISTENING).
   if (process.env.SHIFT_REMINDERS_ENABLED === 'true') {
-    // Kurze DB-Verbindungsaussetzer (DNS, Container-Neustart, Backup) heilen sich beim nächsten Lauf
-    // von selbst, weil Erinnerungen atomar «geclaimt» werden. Alarm daher erst nach mehreren
-    // aufeinanderfolgenden Fehlschlägen (3 × 10 Min = 30 Min); andere Fehler alarmieren sofort.
-    const DB_FAILURES_BEFORE_ALERT = 3;
+    // Kurze DB-Verbindungsaussetzer heilen sich beim nächsten Lauf von selbst, weil Erinnerungen atomar
+    // «geclaimt» werden. Alarm daher erst, wenn die DB seit 30 Minuten nicht erreichbar ist (danach
+    // höchstens alle 30 Minuten erneut); andere Fehler alarmieren sofort.
+    let dbFailingSince: number | null = null;
     let consecutiveDbFailures = 0;
     const run = () =>
-      runExclusive(app.prisma, 'shift-reminders', () => sendDueShiftReminders(app.prisma))
+      runExclusive(app.prisma, 'shift-reminders', () => sendDueShiftReminders(app.prisma), {
+        intervalMs: REMINDER_INTERVAL_MS,
+      })
         .then((res) => {
-          if (!res.ran) return; // läuft schon in einem anderen Backend (z. B. beim Rollout)
+          dbFailingSince = null;
           consecutiveDbFailures = 0;
+          if (!res.ran) return; // nicht fällig oder läuft gerade in einer anderen Instanz
           const sent = res.value;
           trackUsage('JOB_RUN', { dim: 'SHIFT_REMINDERS' });
           if (sent > 0) {
@@ -62,11 +89,14 @@ async function main() {
           const dbError = isDatabaseOverloadError(err);
           if (dbError) {
             consecutiveDbFailures++;
-            if (consecutiveDbFailures < DB_FAILURES_BEFORE_ALERT) {
+            dbFailingSince ??= Date.now();
+            if (Date.now() - dbFailingSince < DB_OUTAGE_BEFORE_ALERT_MS) {
               app.log.warn({ err, consecutiveDbFailures }, 'Schicht-Erinnerungen: DB kurz nicht erreichbar, neuer Versuch beim nächsten Lauf');
               return;
             }
+            dbFailingSince = Date.now();
           } else {
+            dbFailingSince = null;
             consecutiveDbFailures = 0;
           }
           app.log.error(err, 'Schicht-Erinnerungen fehlgeschlagen');
@@ -75,26 +105,23 @@ async function main() {
             level: 'CRITICAL',
             title: 'Hintergrund-Job: Schicht-Erinnerungen fehlgeschlagen',
             message: dbError
-              ? `Der periodische Versand von Schicht-Erinnerungen ist ${consecutiveDbFailures}× in Folge an der Datenbankverbindung gescheitert.`
+              ? `Der periodische Versand von Schicht-Erinnerungen scheitert seit über 30 Minuten an der Datenbankverbindung (${consecutiveDbFailures} Versuche).`
               : 'Der periodische Versand von Schicht-Erinnerungen ist mit einem Fehler abgebrochen.',
             error: err,
           }).catch(() => {});
         });
-    const timer = setInterval(run, REMINDER_INTERVAL_MS);
-    timer.unref();
-    const firstRun = setTimeout(run, 60 * 1000);
-    firstRun.unref();
-    app.addHook('onClose', async () => {
-      clearInterval(timer);
-      clearTimeout(firstRun);
-    });
+    startTicker(app, run, 60 * 1000);
     app.log.info('Schicht-Erinnerungen eingeschaltet');
   }
 
   // Antworten auf eigene Fragen nach der eingestellten Frist löschen (immer an, auch vor listen())
+  let answerDbFailingSince: number | null = null;
   const purge = () =>
-    runExclusive(app.prisma, 'answer-retention', () => purgeExpiredAnswers(app.prisma))
+    runExclusive(app.prisma, 'answer-retention', () => purgeExpiredAnswers(app.prisma), {
+      intervalMs: ANSWER_RETENTION_INTERVAL_MS,
+    })
       .then((res) => {
+        answerDbFailingSince = null;
         if (!res.ran) return;
         const deleted = res.value;
         trackUsage('JOB_RUN', { dim: 'ANSWER_RETENTION' });
@@ -106,28 +133,26 @@ async function main() {
       .catch((err) => {
         trackUsage('JOB_FAILED', { dim: 'ANSWER_RETENTION' });
         app.log.error(err, 'Löschen abgelaufener Antworten fehlgeschlagen');
-        if (isDatabaseOverloadError(err)) {
-          void sendServerAlert({
-            category: 'DB_OVERLOAD',
-            level: 'CRITICAL',
-            title: 'Hintergrund-Job: Datenbank überlastet beim Löschen abgelaufener Antworten',
-            message: 'Die Datenbankverbindung beim Aufräumen abgelaufener Antworten ist fehlgeschlagen.',
-            error: err,
-          }).catch(() => {});
-        }
+        if (!isDatabaseOverloadError(err)) return;
+        // Jede Minute ein neuer Versuch: erst nach 30 Minuten Ausfall alarmieren
+        answerDbFailingSince ??= Date.now();
+        if (Date.now() - answerDbFailingSince < DB_OUTAGE_BEFORE_ALERT_MS) return;
+        answerDbFailingSince = Date.now();
+        void sendServerAlert({
+          category: 'DB_OVERLOAD',
+          level: 'CRITICAL',
+          title: 'Hintergrund-Job: Datenbank überlastet beim Löschen abgelaufener Antworten',
+          message: 'Die Datenbankverbindung beim Aufräumen abgelaufener Antworten scheitert seit über 30 Minuten.',
+          error: err,
+        }).catch(() => {});
       });
-  const purgeTimer = setInterval(purge, ANSWER_RETENTION_INTERVAL_MS);
-  purgeTimer.unref();
-  const firstPurge = setTimeout(purge, 2 * 60 * 1000);
-  firstPurge.unref();
-  app.addHook('onClose', async () => {
-    clearInterval(purgeTimer);
-    clearTimeout(firstPurge);
-  });
+  startTicker(app, purge, 2 * 60 * 1000);
 
   // Unbestätigte Passwort-Konten löschen, sobald kein gültiger Bestätigungslink mehr offen ist (24 h)
   const cleanupUnverified = () =>
-    runExclusive(app.prisma, 'unverified-accounts', () => deleteExpiredUnverifiedAccounts(app.prisma, app.log))
+    runExclusive(app.prisma, 'unverified-accounts', () => deleteExpiredUnverifiedAccounts(app.prisma, app.log), {
+      intervalMs: UNVERIFIED_CLEANUP_INTERVAL_MS,
+    })
       .then((res) => {
         if (!res.ran) return;
         const deleted = res.value;
@@ -141,18 +166,13 @@ async function main() {
         trackUsage('JOB_FAILED', { dim: 'UNVERIFIED_ACCOUNTS' });
         app.log.error(err, 'Löschen unbestätigter Konten fehlgeschlagen');
       });
-  const unverifiedTimer = setInterval(cleanupUnverified, UNVERIFIED_CLEANUP_INTERVAL_MS);
-  unverifiedTimer.unref();
-  const firstUnverified = setTimeout(cleanupUnverified, 4 * 60 * 1000);
-  firstUnverified.unref();
-  app.addHook('onClose', async () => {
-    clearInterval(unverifiedTimer);
-    clearTimeout(firstUnverified);
-  });
+  startTicker(app, cleanupUnverified, 4 * 60 * 1000);
 
   // Aufbewahrungsfristen: alte Protokolle löschen, inaktive Konten ankündigen und löschen (täglich)
   const retention = () =>
-    runExclusive(app.prisma, 'data-retention', () => runDataRetention(app.prisma, app.log))
+    runExclusive(app.prisma, 'data-retention', () => runDataRetention(app.prisma, app.log), {
+      intervalMs: DATA_RETENTION_INTERVAL_MS,
+    })
       .then((res) => {
         if (!res.ran) return;
         const r = res.value;
@@ -167,29 +187,37 @@ async function main() {
         trackUsage('JOB_FAILED', { dim: 'DATA_RETENTION' });
         app.log.error(err, 'Aufbewahrungsfristen fehlgeschlagen');
       });
-  const retentionTimer = setInterval(retention, DATA_RETENTION_INTERVAL_MS);
-  retentionTimer.unref();
-  const firstRetention = setTimeout(retention, 5 * 60 * 1000);
-  firstRetention.unref();
-  app.addHook('onClose', async () => {
-    clearInterval(retentionTimer);
-    clearTimeout(firstRetention);
-  });
+  startTicker(app, retention, 5 * 60 * 1000);
 
-  // Push-Abos mit unerlaubten Adressen (aus der Zeit vor der Prüfung) einmal beim Start wegräumen
-  const purgePush = setTimeout(() => {
-    runExclusive(app.prisma, 'push-endpoint-purge', () => purgeDisallowedPushSubscriptions(app.prisma))
+  // Push-Abos mit unerlaubten Adressen (aus der Zeit vor der Prüfung) wegräumen, einmal pro Tag im Cluster
+  const purgePush = () =>
+    runExclusive(app.prisma, 'push-endpoint-purge', () => purgeDisallowedPushSubscriptions(app.prisma), {
+      intervalMs: PUSH_ENDPOINT_PURGE_INTERVAL_MS,
+    })
       .then((res) => {
         if (res.ran && res.value > 0) app.log.warn({ deleted: res.value }, 'Push-Abos mit unerlaubter Adresse gelöscht');
       })
       .catch((err) => app.log.error(err, 'Bereinigen der Push-Abos fehlgeschlagen'));
-  }, 30 * 1000);
-  purgePush.unref();
-  app.addHook('onClose', async () => clearTimeout(purgePush));
+  startTicker(app, purgePush, 30 * 1000);
+
+  // Geteilter Zustand: abgelaufene Einträge der Versuchsbremsen und Cevi.DB-Verknüpfungen löschen
+  const cleanupShared = () =>
+    runExclusive(app.prisma, 'shared-state-cleanup', () => cleanupSharedState(app.prisma), {
+      intervalMs: SHARED_STATE_CLEANUP_INTERVAL_MS,
+    })
+      .then((res) => {
+        if (!res.ran) return;
+        const total = res.value.rateLimitHits + res.value.pendingLinks;
+        if (total > 0) app.log.info(res.value, 'Geteilten Zustand aufgeräumt');
+      })
+      .catch((err) => app.log.error(err, 'Aufräumen des geteilten Zustands fehlgeschlagen'));
+  startTicker(app, cleanupShared, 6 * 60 * 1000);
 
   // Nutzungsstatistik: Momentaufnahme des Vortags, alte Stundenwerte zusammenfassen, Altes löschen
   const maintainStats = () =>
-    runExclusive(app.prisma, 'stats-maintenance', () => runStatsMaintenance(app.prisma))
+    runExclusive(app.prisma, 'stats-maintenance', () => runStatsMaintenance(app.prisma), {
+      intervalMs: STATS_MAINTENANCE_INTERVAL_MS,
+    })
       .then((res) => {
         if (!res.ran) return;
         const rolled = res.value;
@@ -200,14 +228,7 @@ async function main() {
         trackUsage('JOB_FAILED', { dim: 'STATS_MAINTENANCE' });
         app.log.error(err, 'Pflege der Statistik fehlgeschlagen');
       });
-  const statsTimer = setInterval(maintainStats, STATS_MAINTENANCE_INTERVAL_MS);
-  statsTimer.unref();
-  const firstStats = setTimeout(maintainStats, 3 * 60 * 1000);
-  firstStats.unref();
-  app.addHook('onClose', async () => {
-    clearInterval(statsTimer);
-    clearTimeout(firstStats);
-  });
+  startTicker(app, maintainStats, 3 * 60 * 1000);
 
   try {
     await app.listen({ port: PORT, host: HOST });

@@ -38,9 +38,9 @@ import { createRateLimiter } from '../../services/rateLimit.js';
 import { contactCandidateWhere, loadContactPerson, NOT_ELIGIBLE_KEYS, SLUG_ISSUE_KEYS, departmentCreationEligibility, requireDepartmentPermission, } from './shared.js';
 
 /* Bremse für E-Mail-Einladungen (im Speicher, siehe rateLimit.ts) */
-const inviteUserLimiter = createRateLimiter(60 * 60 * 1000, 30);
-const inviteDeptLimiter = createRateLimiter(24 * 60 * 60 * 1000, 200);
-const inviteRecipientLimiter = createRateLimiter(24 * 60 * 60 * 1000, 1);
+const inviteUserLimiter = createRateLimiter('info.inviteUserLimiter', 60 * 60 * 1000, 30);
+const inviteDeptLimiter = createRateLimiter('info.inviteDeptLimiter', 24 * 60 * 60 * 1000, 200);
+const inviteRecipientLimiter = createRateLimiter('info.inviteRecipientLimiter', 24 * 60 * 60 * 1000, 1);
 
 /** Abteilung: Angaben, Verzeichnis, Statistik, Anlegen und Einstellungen */
 const departmentInfoRoutes: FastifyPluginAsync = async (fastify) => {
@@ -711,7 +711,7 @@ const departmentInfoRoutes: FastifyPluginAsync = async (fastify) => {
       let skippedCount = 0;
       for (const addr of recipients) {
         const limitKeyRecipient = `to:${request.tenant.id}:${addr}`;
-        if (inviteRecipientLimiter.isBlocked(limitKeyRecipient)) {
+        if (await inviteRecipientLimiter.isBlocked(limitKeyRecipient)) {
           skippedCount++;
         } else {
           toSend.push(addr);
@@ -727,11 +727,11 @@ const departmentInfoRoutes: FastifyPluginAsync = async (fastify) => {
               : 'An alle angegebenen Adressen wurde heute bereits eine Einladung geschickt.',
         });
       }
-      if (inviteUserLimiter.hit(limitKeyUser) || inviteDeptLimiter.hit(limitKeyDept)) {
+      if (await inviteUserLimiter.hit(limitKeyUser) || await inviteDeptLimiter.hit(limitKeyDept)) {
         return reply.fail(429, 'department.inviteTooFast', undefined, { code: 'RATE_LIMITED' });
       }
       for (const addr of toSend) {
-        inviteRecipientLimiter.hit(`to:${request.tenant.id}:${addr}`);
+        await inviteRecipientLimiter.hit(`to:${request.tenant.id}:${addr}`);
       }
 
       let inviteToken = request.tenant.inviteToken;

@@ -57,7 +57,7 @@ function verifyEmailUrl(
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 10);
 
 /** Höchstens 30 Versuche pro IP in 10 Minuten, ein E-Mail-Token einzulösen */
-const verifyEmailByIp = createRateLimiter(10 * 60 * 1000, 30);
+const verifyEmailByIp = createRateLimiter('password.verifyEmailByIp', 10 * 60 * 1000, 30);
 
 /** Anmeldung und Registrierung mit E-Mail und Passwort, E-Mail-Bestätigung */
 const passwordAuthRoutes: FastifyPluginAsync = async (fastify) => {
@@ -80,8 +80,8 @@ const passwordAuthRoutes: FastifyPluginAsync = async (fastify) => {
     const emailKey = email.trim().toLowerCase();
     // Zuerst zählen, dann prüfen: sonst kämen viele gleichzeitige Versuche alle an der Bremse vorbei.
     // Ein erfolgreicher Login nimmt seinen Versuch wieder zurück.
-    const ipBlocked = loginFailuresByIp.hit(request.ip);
-    const emailBlocked = loginFailuresByEmail.hit(emailKey);
+    const ipBlocked = await loginFailuresByIp.hit(request.ip);
+    const emailBlocked = await loginFailuresByEmail.hit(emailKey);
     if (ipBlocked || emailBlocked) {
       return reply.status(429).send({ error: request.t('auth.rateLimited'), code: 'RATE_LIMITED' });
     }
@@ -104,8 +104,8 @@ const passwordAuthRoutes: FastifyPluginAsync = async (fastify) => {
       trackUsage('LOGIN_FAILED', { dim: 'PASSWORD_WRONG', departmentId: request.tenant?.id });
       return reply.fail(401, 'auth.wrongCredentials');
     }
-    loginFailuresByIp.undo(request.ip);
-    loginFailuresByEmail.reset(emailKey);
+    await loginFailuresByIp.undo(request.ip);
+    await loginFailuresByEmail.reset(emailKey);
 
     // E-Mail-Bestätigung erzwingen
     if (!user.emailVerified) {
@@ -146,7 +146,7 @@ const passwordAuthRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-    if (mailRequestsByIp.hit(request.ip)) {
+    if (await mailRequestsByIp.hit(request.ip)) {
       return reply.status(429).send({ error: request.t('auth.rateLimited'), code: 'RATE_LIMITED' });
     }
     const input = request.body as z.output<typeof RegisterHelperSchema>;
@@ -173,7 +173,7 @@ const passwordAuthRoutes: FastifyPluginAsync = async (fastify) => {
     // hat. Die Person mit dieser Adresse bekommt stattdessen einen Hinweis per Mail.
     if (existing && !releaseUnverified) {
       const loginPortalUrl = getLoginPortalBaseUrl(process.env, request.headers.host, request.organization);
-      if (!accountExistsMailsByEmail.hit(cleanEmail)) await sendAccountExistsEmail({
+      if (!await accountExistsMailsByEmail.hit(cleanEmail)) await sendAccountExistsEmail({
         to: cleanEmail,
         name: existing.nickname || existing.firstName,
         loginUrl: `${loginPortalUrl}/`,
@@ -258,7 +258,7 @@ const passwordAuthRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-    if (mailRequestsByIp.hit(request.ip)) {
+    if (await mailRequestsByIp.hit(request.ip)) {
       return reply.status(429).send({ error: request.t('auth.rateLimited'), code: 'RATE_LIMITED' });
     }
     const input = request.body as z.output<typeof ResendVerificationSchema>;
@@ -323,7 +323,7 @@ const passwordAuthRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-    if (verifyEmailByIp.hit(request.ip)) {
+    if (await verifyEmailByIp.hit(request.ip)) {
       return reply.status(429).send({ error: request.t('auth.rateLimited'), code: 'RATE_LIMITED' });
     }
     const input = request.body as z.output<typeof VerifyEmailSchema>;

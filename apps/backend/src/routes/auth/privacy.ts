@@ -3,9 +3,9 @@ import { sendGenericEmail } from '../../services/email.js';
 import { createRateLimiter } from '../../services/rateLimit.js';
 
 /** Löschantrag höchstens einmal pro Stunde pro Konto (gegen Mail-Fluten) */
-const deletionRequestLimiter = createRateLimiter(60 * 60 * 1000, 1);
+const deletionRequestLimiter = createRateLimiter('privacy.deletionRequestLimiter', 60 * 60 * 1000, 1);
 /** Datenexport höchstens 10× pro Stunde pro Konto */
-const exportLimiter = createRateLimiter(60 * 60 * 1000, 10);
+const exportLimiter = createRateLimiter('privacy.exportLimiter', 60 * 60 * 1000, 10);
 
 /**
  * Rechte der betroffenen Personen (Art. 25 und 28 DSG):
@@ -27,7 +27,7 @@ const privacyRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const userId = request.user.id;
-      if (exportLimiter.hit(userId)) {
+      if (await exportLimiter.hit(userId)) {
         return reply.fail(429, 'privacy.tooManyDownloads');
       }
       const user = await fastify.prisma.user.findUnique({
@@ -121,7 +121,7 @@ const privacyRoutes: FastifyPluginAsync = async (fastify) => {
       if (user.providerId !== null || user.passwordHash) {
         return reply.fail(400, 'privacy.canSelfDelete');
       }
-      if (deletionRequestLimiter.hit(user.id)) {
+      if (await deletionRequestLimiter.hit(user.id)) {
         return reply.fail(429, 'privacy.requestPending');
       }
 
@@ -139,7 +139,7 @@ const privacyRoutes: FastifyPluginAsync = async (fastify) => {
         organization: user.provider,
       });
       if (!sent) {
-        deletionRequestLimiter.undo(user.id);
+        await deletionRequestLimiter.undo(user.id);
         return reply.fail(502, 'privacy.requestFailed');
       }
       request.log.info({ userId: user.id }, 'Löschantrag gestellt');

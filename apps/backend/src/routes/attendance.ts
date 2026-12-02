@@ -26,7 +26,7 @@ import { createRateLimiter } from '../services/rateLimit.js';
 import { liveEvents } from '../services/liveEvents.js';
 
 // Der Code ist nicht erratbar (144 Bit), die Bremse hält nur Skripte und Tippfehler-Schleifen auf.
-const checkinIpLimiter = createRateLimiter(10 * 60 * 1000, 60);
+const checkinIpLimiter = createRateLimiter('attendance.checkinIpLimiter', 10 * 60 * 1000, 60);
 
 function sameToken(a: string, b: string): boolean {
   const left = Buffer.from(a);
@@ -179,7 +179,7 @@ const attendanceRoutes: FastifyPluginAsync = async (fastify) => {
       if (!request.tenant) {
         return reply.fail(400, 'department.missingContext');
       }
-      if (checkinIpLimiter.hit(`ip:${request.ip}`)) {
+      if (await checkinIpLimiter.hit(`ip:${request.ip}`)) {
         return reply.fail(429, 'generic.tooManyAttempts');
       }
       const input = request.body as z.output<typeof CheckinSchema>;

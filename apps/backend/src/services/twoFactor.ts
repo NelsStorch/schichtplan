@@ -26,8 +26,8 @@ export const TWO_FACTOR_CHALLENGE_COOKIE = 'mfa_challenge';
 export const TWO_FACTOR_CHALLENGE_TTL_SECONDS = 10 * 60;
 
 /** Falsche Codes: höchstens 5 pro Konto in 15 Minuten, 30 pro IP in 10 Minuten */
-export const twoFactorFailuresByUser = createRateLimiter(15 * 60 * 1000, 5);
-export const twoFactorFailuresByIp = createRateLimiter(10 * 60 * 1000, 30);
+export const twoFactorFailuresByUser = createRateLimiter('twoFactor.twoFactorFailuresByUser', 15 * 60 * 1000, 5);
+export const twoFactorFailuresByIp = createRateLimiter('twoFactor.twoFactorFailuresByIp', 10 * 60 * 1000, 30);
 
 /* ------------------------------------------------------------------ Base32 (RFC 4648) */
 

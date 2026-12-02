@@ -21,8 +21,8 @@ import { trackUsage } from '../services/usageStats.js';
 import { sendPushToUser } from '../services/webPush.js';
 
 // Schutz vor versehentlichem Mehrfach-Versand und Missbrauch: pro Anlass und pro Person
-const eventLimiter = createRateLimiter(60 * 60 * 1000, 10);
-const senderLimiter = createRateLimiter(60 * 60 * 1000, 20);
+const eventLimiter = createRateLimiter('eventMessages.eventLimiter', 60 * 60 * 1000, 10);
+const senderLimiter = createRateLimiter('eventMessages.senderLimiter', 60 * 60 * 1000, 20);
 
 export const MAX_MESSAGE_RECIPIENTS = 1000;
 
@@ -348,11 +348,11 @@ const eventMessageRoutes: FastifyPluginAsync = async (fastify) => {
       if (withEmail.length === 0) {
         return reply.fail(400, 'message.noConfirmedEmail');
       }
-      if (eventLimiter.isBlocked(event.id) || senderLimiter.isBlocked(request.user.id)) {
+      if (await eventLimiter.isBlocked(event.id) || await senderLimiter.isBlocked(request.user.id)) {
         return reply.fail(429, 'message.tooMany');
       }
-      eventLimiter.hit(event.id);
-      senderLimiter.hit(request.user.id);
+      await eventLimiter.hit(event.id);
+      await senderLimiter.hit(request.user.id);
       trackUsage('MESSAGE', { dim: target, departmentId: event.departmentId });
       trackUsage('MESSAGE_RECIPIENTS', { dim: target, departmentId: event.departmentId, n: withEmail.length });
 

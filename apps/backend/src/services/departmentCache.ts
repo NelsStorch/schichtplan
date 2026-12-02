@@ -1,5 +1,6 @@
 import type { PrismaClient, Department, OrganizationType } from '../db.js';
 import type { DepartmentDirectoryItemDto, DepartmentJoinMode } from '@schichtplan/shared';
+import { onClusterMessage, onClusterReconnect, publishCluster } from './clusterBus.js';
 
 interface CacheEntry<T> {
   value: T;
@@ -76,7 +77,13 @@ class DepartmentCache {
     return mapped;
   }
 
+  /** Lokal leeren und allen anderen Backend-Instanzen dasselbe melden (Zugriffsflags wie membersOnly!) */
   invalidate(org?: OrganizationType, slug?: string): void {
+    this.invalidateLocal(org, slug);
+    publishCluster({ kind: 'cache', org, slug });
+  }
+
+  invalidateLocal(org?: OrganizationType, slug?: string): void {
     if (org && slug) {
       this.departmentMap.delete(this.deptKey(org, slug));
       this.directoryMap.delete(org);
@@ -98,3 +105,7 @@ class DepartmentCache {
 }
 
 export const departmentCache = new DepartmentCache();
+
+onClusterMessage('cache', ({ org, slug }) => departmentCache.invalidateLocal(org, slug));
+// Verbindung zum Bus war weg: verpasste Meldungen sind verloren, also alles neu laden
+onClusterReconnect(() => departmentCache.clear());

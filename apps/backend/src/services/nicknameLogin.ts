@@ -136,14 +136,14 @@ export async function resolveOrganizerUser(
 
 /* ------------------------------------------------------------------ Versuchsbremse */
 
-/* Bremse im Speicher gegen das Durchprobieren von Geburtsdaten (siehe rateLimit.ts) */
-const ipLimiter = createRateLimiter(10 * 60 * 1000, 30);
-const missLimiter = createRateLimiter(15 * 60 * 1000, 8);
+/* Bremse gegen das Durchprobieren von Geburtsdaten, geteilt über alle Instanzen (siehe rateLimit.ts) */
+const ipLimiter = createRateLimiter('nicknameLogin.ipLimiter', 10 * 60 * 1000, 30);
+const missLimiter = createRateLimiter('nicknameLogin.missLimiter', 15 * 60 * 1000, 8);
 /** Über den Tag: sonst reichen 8 pro Viertelstunde, um in einer Woche jedes Geburtsdatum durchzuprobieren */
-const dailyMissLimiter = createRateLimiter(24 * 60 * 60 * 1000, 20);
+const dailyMissLimiter = createRateLimiter('nicknameLogin.dailyMissLimiter', 24 * 60 * 60 * 1000, 20);
 
 /** Alle Anfragen pro IP: 30 in 10 Minuten. true = zu viele */
-export function tooManyRequests(ip: string): boolean {
+export function tooManyRequests(ip: string): Promise<boolean> {
   return ipLimiter.hit(ip);
 }
 
@@ -153,14 +153,17 @@ const nameKey = (departmentId: string, ceviName: string) => `${departmentId}:${c
  * Versuch für diesen Cevi-Namen und diese Abteilung anmelden (unabhängig von der IP). true = gesperrt:
  * 8 Fehlversuche in 15 Minuten oder 20 am Tag. Muss VOR der Suche laufen: Sonst käme ein richtiges
  * Geburtsdatum trotz Sperre durch, und die Sperre verriete nur, welche Daten falsch sind.
- * Der Versuch zählt sofort (synchron), damit gleichzeitige Anfragen nicht alle durch die Bremse kommen.
+ * Der Versuch zählt sofort («zuerst zählen, dann prüfen»), damit gleichzeitige Anfragen, auch auf
+ * anderen Instanzen, nicht alle durch die Bremse kommen.
  * Ein Versuch, der kein Fehlversuch war, wird mit releaseCeviNameAttempt zurückgenommen.
  */
-export function claimCeviNameAttempt(departmentId: string, ceviName: string): boolean {
+export async function claimCeviNameAttempt(departmentId: string, ceviName: string): Promise<boolean> {
   const key = nameKey(departmentId, ceviName);
-  if (missLimiter.isBlocked(key) || dailyMissLimiter.isBlocked(key)) return true;
-  missLimiter.hit(key);
-  dailyMissLimiter.hit(key);
+  if (await missLimiter.hit(key)) return true;
+  if (await dailyMissLimiter.hit(key)) {
+    await missLimiter.undo(key);
+    return true;
+  }
   return false;
 }
 
@@ -169,10 +172,10 @@ export function claimCeviNameAttempt(departmentId: string, ceviName: string): bo
  * Als Fehlversuch zählen: kein Profil, oder ein geschütztes Konto (Cevi.DB/Passwort), weil die Antwort
  * verrät, dass Name und Geburtsdatum zu einem Konto passen.
  */
-export function releaseCeviNameAttempt(departmentId: string, ceviName: string): void {
+export async function releaseCeviNameAttempt(departmentId: string, ceviName: string): Promise<void> {
   const key = nameKey(departmentId, ceviName);
-  missLimiter.undo(key);
-  dailyMissLimiter.undo(key);
+  await missLimiter.undo(key);
+  await dailyMissLimiter.undo(key);
 }
 
 export const RATE_LIMIT_ERROR = 'Zu viele Versuche. Bitte warte ein paar Minuten und versuch es dann nochmals.';

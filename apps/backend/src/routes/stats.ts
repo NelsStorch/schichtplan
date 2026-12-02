@@ -51,7 +51,7 @@ const RangeQuerySchema = z.object({
 });
 
 /** Meldungen pro IP (nur im Speicher): reicht für ein volles Festzelt-WLAN, bremst Skripte */
-const uiLimiter = createRateLimiter(10 * 60 * 1000, 300);
+const uiLimiter = createRateLimiter('stats.uiLimiter', 10 * 60 * 1000, 300);
 
 const startedAt = new Date();
 
@@ -97,7 +97,7 @@ const statsRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
     const isDnt = request.headers['sec-gpc'] === '1' || request.headers.dnt === '1';
-    if (uiLimiter.hit(request.ip)) return reply.fail(429, 'stats.tooMany');
+    if (await uiLimiter.hit(request.ip)) return reply.fail(429, 'stats.tooMany');
     // sendBeacon schickt text/plain, damit der Browser keine Vorab-Anfrage braucht
     let body: unknown = request.body;
     if (typeof body === 'string') {

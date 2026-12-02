@@ -41,7 +41,7 @@ const nicknameAuthRoutes: FastifyPluginAsync = async (fastify) => {
   };
 
   const loginHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-    if (tooManyRequests(request.ip)) {
+    if (await tooManyRequests(request.ip)) {
       return reply.status(429).send({ error: request.t('auth.rateLimited'), code: 'RATE_LIMITED' });
     }
     const input = request.body as z.output<typeof CeviNameQuickLoginSchema>;
@@ -64,14 +64,14 @@ const nicknameAuthRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     // Sperre vor der Suche: Auch ein richtiges Geburtsdatum kommt während der Sperre nicht durch
-    if (claimCeviNameAttempt(department.id, ceviName)) {
+    if (await claimCeviNameAttempt(department.id, ceviName)) {
       return reply.status(429).send({ error: request.t('auth.rateLimited'), code: 'RATE_LIMITED' });
     }
     const matches = await findCeviNameMatches(fastify.prisma, department.id, ceviName, birthDate);
     const result = pickCeviNameMatch(matches);
     const vocab = getVocabulary(request.organization, request.locale);
     // Nur ein erfolgreicher Login ist kein Fehlversuch
-    if (result.kind === 'LOGIN') releaseCeviNameAttempt(department.id, ceviName);
+    if (result.kind === 'LOGIN') await releaseCeviNameAttempt(department.id, ceviName);
     if (result.kind === 'USE_CEVIDB') {
       trackUsage('LOGIN_FAILED', { dim: 'CEVINAME_USE_CEVIDB', departmentId: department.id });
       return reply.status(403).send({
@@ -115,7 +115,7 @@ const nicknameAuthRoutes: FastifyPluginAsync = async (fastify) => {
   };
 
   const registerHandler = async (request: FastifyRequest, reply: FastifyReply) => {
-    if (tooManyRequests(request.ip)) {
+    if (await tooManyRequests(request.ip)) {
       return reply.status(429).send({ error: request.t('auth.rateLimited'), code: 'RATE_LIMITED' });
     }
     const input = request.body as z.output<typeof CeviNameRegisterSchema>;
@@ -150,12 +150,12 @@ const nicknameAuthRoutes: FastifyPluginAsync = async (fastify) => {
 
     // Gleicher Cevi-Name und gleiches Geburtsdatum in derselben Abteilung gibt es nur einmal.
     // Die Antwort verrät, ob Name und Geburtsdatum passen: gleiche Bremse wie beim Login.
-    if (claimCeviNameAttempt(department.id, ceviName)) {
+    if (await claimCeviNameAttempt(department.id, ceviName)) {
       return reply.status(429).send({ error: request.t('auth.rateLimited'), code: 'RATE_LIMITED' });
     }
     const matches = await findCeviNameMatches(fastify.prisma, department.id, ceviName, birthDate);
     // Kein Treffer verrät nichts: kein Fehlversuch
-    if (matches.length === 0) releaseCeviNameAttempt(department.id, ceviName);
+    if (matches.length === 0) await releaseCeviNameAttempt(department.id, ceviName);
     if (matches.length > 0) {
       const vocab = getVocabulary(request.organization, request.locale);
       const result = pickCeviNameMatch(matches);

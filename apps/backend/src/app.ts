@@ -10,6 +10,7 @@ import { hasZodFastifySchemaValidationErrors } from 'fastify-type-provider-zod';
 import type { Locale } from '@schichtplan/i18n';
 
 import prismaPlugin from './plugins/prisma.js';
+import clusterBusPlugin from './plugins/clusterBus.js';
 import jwtPlugin from './plugins/jwt.js';
 import tenantPlugin from './plugins/tenant.js';
 import i18nPlugin, { errorTranslator, type ErrorKey, type ErrorTranslator } from './plugins/i18n.js';
@@ -202,6 +203,7 @@ export async function buildApp(): Promise<FastifyInstance> {
 
   // Custom core plugins
   await app.register(prismaPlugin);
+  await app.register(clusterBusPlugin);
   await app.register(statsPlugin);
   await app.register(jwtPlugin);
   await app.register(tenantPlugin);

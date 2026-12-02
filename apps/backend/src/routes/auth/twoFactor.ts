@@ -63,8 +63,8 @@ const twoFactorRoutes: FastifyPluginAsync = async (fastify) => {
     user: { id: string; totpSecret: string | null; totpLastStep: number | null },
     code: string
   ) {
-    const ipBlocked = twoFactorFailuresByIp.hit(request.ip);
-    const userBlocked = twoFactorFailuresByUser.hit(user.id);
+    const ipBlocked = await twoFactorFailuresByIp.hit(request.ip);
+    const userBlocked = await twoFactorFailuresByUser.hit(user.id);
     if (ipBlocked || userBlocked) {
       reply.status(429).send({ error: request.t('auth.rateLimited'), code: 'RATE_LIMITED' });
       return null;
@@ -75,8 +75,8 @@ const twoFactorRoutes: FastifyPluginAsync = async (fastify) => {
       reply.fail(401, 'twoFactor.codeInvalidOrUsed', undefined, { code: 'TWO_FACTOR_WRONG' });
       return null;
     }
-    twoFactorFailuresByIp.undo(request.ip);
-    twoFactorFailuresByUser.reset(user.id);
+    await twoFactorFailuresByIp.undo(request.ip);
+    await twoFactorFailuresByUser.reset(user.id);
     return result;
   }
 
@@ -199,13 +199,13 @@ const twoFactorRoutes: FastifyPluginAsync = async (fastify) => {
       if (user.passwordHash) {
         const { currentPassword } = request.body as { currentPassword?: string };
         // Gleiche Bremse wie bei falschen Codes: zuerst zählen, dann prüfen (gegen parallele Anfragen)
-        if (twoFactorFailuresByUser.hit(user.id)) {
+        if (await twoFactorFailuresByUser.hit(user.id)) {
           return reply.status(429).send({ error: request.t('auth.rateLimited'), code: 'RATE_LIMITED' });
         }
         if (!currentPassword || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
           return reply.fail(401, 'auth.wrongPassword', undefined, { code: 'CURRENT_PASSWORD_WRONG' });
         }
-        twoFactorFailuresByUser.undo(user.id);
+        await twoFactorFailuresByUser.undo(user.id);
       }
 
       const secret = generateTotpSecret();
@@ -250,7 +250,7 @@ const twoFactorRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       const input = request.body as { code: string; onProviderLogin?: boolean };
-      if (twoFactorFailuresByUser.hit(user.id)) {
+      if (await twoFactorFailuresByUser.hit(user.id)) {
         return reply.status(429).send({ error: request.t('auth.rateLimited'), code: 'RATE_LIMITED' });
       }
       let secret: string;
@@ -263,7 +263,7 @@ const twoFactorRoutes: FastifyPluginAsync = async (fastify) => {
       if (step === null) {
         return reply.fail(401, 'twoFactor.codeWrongCheckTime', undefined, { code: 'TWO_FACTOR_WRONG' });
       }
-      twoFactorFailuresByUser.reset(user.id);
+      await twoFactorFailuresByUser.reset(user.id);
 
       // Nur übernehmen, wenn das Secret inzwischen nicht ersetzt wurde (zweites Fenster mit neuem QR-Code)
       const updated = await fastify.prisma.user.updateMany({

@@ -73,9 +73,11 @@ import {
   withInviteParam,
   PENDING_LINK_COOKIE,
   PENDING_LINK_TTL_SECONDS,
-  pendingLinks,
   createPendingLink,
   readPendingLink,
+  recordFailedLinkAttempt,
+  deletePendingLink,
+  consumePendingLink,
   ensureHelperMembership,
   CEVIDB_REQUEST_TIMEOUT_MS,
   trackCeviDbFailure,
@@ -542,7 +544,7 @@ const hitobitoAuthRoutes: FastifyPluginAsync = async (fastify) => {
       }
       if (byEmail?.passwordHash && byEmail.id !== linkConfirmedUserId) {
         // Passwort-Konto mit gleicher E-Mail: erst nach Passwort verknüpfen (login.<domain>/konto-verknuepfen)
-        const token = createPendingLink({ profile, returnTo, tenantSlug, userId: byEmail.id, provider, invite });
+        const token = await createPendingLink(fastify.prisma, { profile, returnTo, tenantSlug, userId: byEmail.id, provider, invite });
         reply.setCookie(PENDING_LINK_COOKIE, token, {
           path: '/',
           httpOnly: true,
@@ -726,7 +728,7 @@ const hitobitoAuthRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
-    const link = readPendingLink(request.cookies[PENDING_LINK_COOKIE]);
+    const link = await readPendingLink(fastify.prisma, request.cookies[PENDING_LINK_COOKIE]);
     if (!link) return reply.fail(404, 'hitobito.noPendingLink');
     const user = await fastify.prisma.user.findUnique({
       where: { id: link.userId },
@@ -755,11 +757,11 @@ const hitobitoAuthRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-    if (tooManyRequests(request.ip)) {
+    if (await tooManyRequests(request.ip)) {
       return reply.status(429).send({ error: request.t('auth.rateLimited') });
     }
     const token = request.cookies[PENDING_LINK_COOKIE];
-    const link = readPendingLink(token);
+    const link = await readPendingLink(fastify.prisma, token);
     if (!link) return reply.fail(404, 'hitobito.linkExpired');
 
     const body = (request.body as { password?: string; code?: string }) ?? {};
@@ -769,9 +771,8 @@ const hitobitoAuthRoutes: FastifyPluginAsync = async (fastify) => {
     // Der Vergleich läuft immer über bcrypt; ein leeres Passwort oder fehlender Hash zählt nur als Fehlversuch
     const passwordOk = user?.passwordHash ? (await bcrypt.compare(password, user.passwordHash)) && password.length > 0 : false;
     if (!user || !passwordOk) {
-      link.failedAttempts++;
-      if (link.failedAttempts >= MAX_LINK_ATTEMPTS) {
-        pendingLinks.delete(token!);
+      if ((await recordFailedLinkAttempt(fastify.prisma, token!)) >= MAX_LINK_ATTEMPTS) {
+        await deletePendingLink(fastify.prisma, token!);
         reply.clearCookie(PENDING_LINK_COOKIE, { path: '/' });
         return reply.fail(429, 'hitobito.tooManyWrongPasswords', undefined, { code: 'RATE_LIMITED' });
       }
@@ -784,29 +785,30 @@ const hitobitoAuthRoutes: FastifyPluginAsync = async (fastify) => {
       if (!code) {
         return reply.fail(401, 'hitobito.twoFactorRequired', undefined, { code: 'TWO_FACTOR_REQUIRED', twoFactorRequired: true });
       }
-      const ipBlocked = twoFactorFailuresByIp.hit(request.ip);
-      const userBlocked = twoFactorFailuresByUser.hit(user.id);
+      const ipBlocked = await twoFactorFailuresByIp.hit(request.ip);
+      const userBlocked = await twoFactorFailuresByUser.hit(user.id);
       if (ipBlocked || userBlocked) {
         return reply.status(429).send({ error: request.t('auth.rateLimited'), code: 'RATE_LIMITED' });
       }
       const result = await consumeSecondFactor(fastify.prisma, user, code);
       if (!result.ok) {
         trackUsage('LOGIN_FAILED', { dim: 'TWO_FACTOR_WRONG' });
-        link.failedAttempts++;
-        if (link.failedAttempts >= MAX_LINK_ATTEMPTS) {
-          pendingLinks.delete(token!);
+        if ((await recordFailedLinkAttempt(fastify.prisma, token!)) >= MAX_LINK_ATTEMPTS) {
+          await deletePendingLink(fastify.prisma, token!);
           reply.clearCookie(PENDING_LINK_COOKIE, { path: '/' });
           return reply.fail(429, 'auth.tooManyFailures', undefined, { code: 'RATE_LIMITED' });
         }
         return reply.fail(401, 'twoFactor.codeInvalidOrUsed', undefined, { code: 'TWO_FACTOR_WRONG', twoFactorRequired: true });
       }
-      twoFactorFailuresByIp.undo(request.ip);
-      twoFactorFailuresByUser.reset(user.id);
+      await twoFactorFailuresByIp.undo(request.ip);
+      await twoFactorFailuresByUser.reset(user.id);
       secondFactorVerified = true;
     }
 
-    pendingLinks.delete(token!);
+    // Atomar einlösen: Zwei gleichzeitige Bestätigungen (auch auf zwei Instanzen) verknüpfen nur einmal
+    const consumed = await consumePendingLink(fastify.prisma, token!);
     reply.clearCookie(PENDING_LINK_COOKIE, { path: '/' });
+    if (!consumed) return reply.fail(404, 'hitobito.linkExpired');
     const redirectUrl = await finishCeviDbLogin(
       reply,
       link.profile,
@@ -833,7 +835,7 @@ const hitobitoAuthRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
     const token = request.cookies[PENDING_LINK_COOKIE];
-    if (token) pendingLinks.delete(token);
+    if (token) await deletePendingLink(fastify.prisma, token);
     reply.clearCookie(PENDING_LINK_COOKIE, { path: '/' });
     return { ok: true };
   });

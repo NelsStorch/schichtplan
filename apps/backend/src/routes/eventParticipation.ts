@@ -32,7 +32,7 @@ import { createRateLimiter } from '../services/rateLimit.js';
 import { errorTranslator, type ErrorTranslator } from '../plugins/i18n.js';
 import { liveEvents } from '../services/liveEvents.js';
 
-const redeemLimiter = createRateLimiter(10 * 60 * 1000, 20);
+const redeemLimiter = createRateLimiter('eventParticipation.redeemLimiter', 10 * 60 * 1000, 20);
 
 /** Fehlermeldung bei ungültiger Antwort (Auswahl nicht in den Optionen, Ja/Nein falsch), sonst null */
 export function validateAnswers(
@@ -268,7 +268,7 @@ const eventParticipationRoutes: FastifyPluginAsync = async (fastify) => {
       preHandler: [fastify.authenticate],
     },
     async (request, reply) => {
-      if (redeemLimiter.hit(`${request.ip}:${request.user.id}`)) {
+      if (await redeemLimiter.hit(`${request.ip}:${request.user.id}`)) {
         return reply.fail(429, 'generic.tooManyAttempts');
       }
       const event = await loadEvent(request, reply);

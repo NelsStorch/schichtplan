@@ -24,12 +24,12 @@ import { isProviderJoinSource } from '../services/departmentJoin.js';
 import { errorTranslator, type ErrorTranslator } from '../plugins/i18n.js';
 
 /** Passwort-Login: höchstens 30 Fehlversuche pro IP in 10 Minuten, 10 pro E-Mail in 15 Minuten */
-export const loginFailuresByIp = createRateLimiter(10 * 60 * 1000, 30);
-export const loginFailuresByEmail = createRateLimiter(15 * 60 * 1000, 10);
+export const loginFailuresByIp = createRateLimiter('authSession.loginFailuresByIp', 10 * 60 * 1000, 30);
+export const loginFailuresByEmail = createRateLimiter('authSession.loginFailuresByEmail', 15 * 60 * 1000, 10);
 /** Registrieren / Bestätigungsmail anfordern: höchstens 10 pro IP und Stunde (gegen Mail-Bomben) */
-export const mailRequestsByIp = createRateLimiter(60 * 60 * 1000, 10);
+export const mailRequestsByIp = createRateLimiter('authSession.mailRequestsByIp', 60 * 60 * 1000, 10);
 /** Hinweis «Du hast schon ein Konto»: höchstens einer pro Adresse und Stunde */
-export const accountExistsMailsByEmail = createRateLimiter(60 * 60 * 1000, 1);
+export const accountExistsMailsByEmail = createRateLimiter('authSession.accountExistsMailsByEmail', 60 * 60 * 1000, 1);
 /** Falsche Passwörter beim Verknüpfen: nach 5 ist die Verknüpfung weg */
 export const MAX_LINK_ATTEMPTS = 5;
 
@@ -264,8 +264,9 @@ export function withInviteParam(url: string, invite?: string | null): string {
 
 /**
  * Cevi.DB-Login, der auf ein Passwort-Konto mit gleicher E-Mail trifft, wartet hier, bis die Person
- * ihr Passwort bestätigt (oder abbricht). Im Speicher reicht: läuft nach 15 Minuten ab, und ein
- * Neustart heisst nur, dass sich die Person nochmals mit Cevi.DB anmeldet.
+ * ihr Passwort bestätigt (oder abbricht). Liegt in der DB (`pending_account_links`), weil die Bestätigung
+ * auf einer anderen Backend-Instanz landen kann als der Cevi.DB-Login. Gespeichert wird nur der Hash
+ * des Cookie-Tokens; nach 15 Minuten ist der Eintrag ungültig und wird vom Aufräum-Job gelöscht.
  */
 export const PENDING_LINK_COOKIE = 'cevidb_link';
 export const PENDING_LINK_TTL_SECONDS = 15 * 60;
@@ -282,24 +283,71 @@ export interface PendingLink {
   /** Einladungs-Token vom Login-Link: nach dem Verknüpfen auf /abteilung einlösen */
   invite?: string | null;
 }
-export const pendingLinks = new Map<string, PendingLink>();
+type PendingLinkData = Omit<PendingLink, 'userId' | 'expires' | 'failedAttempts'>;
+type PrismaLike = FastifyInstance['prisma'];
 
-export function createPendingLink(link: Omit<PendingLink, 'expires' | 'failedAttempts'>): string {
-  const now = Date.now();
-  for (const [key, value] of pendingLinks) if (value.expires < now) pendingLinks.delete(key);
+const hashLinkToken = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
+
+export async function createPendingLink(
+  prisma: PrismaLike,
+  link: Omit<PendingLink, 'expires' | 'failedAttempts'>
+): Promise<string> {
   const token = crypto.randomBytes(24).toString('base64url');
-  pendingLinks.set(token, { ...link, expires: now + PENDING_LINK_TTL_SECONDS * 1000, failedAttempts: 0 });
+  const { userId, ...data } = link;
+  await prisma.pendingAccountLink.create({
+    data: {
+      tokenHash: hashLinkToken(token),
+      userId,
+      data: JSON.parse(JSON.stringify(data)),
+      expiresAt: new Date(Date.now() + PENDING_LINK_TTL_SECONDS * 1000),
+    },
+  });
   return token;
 }
 
-export function readPendingLink(token: string | undefined): PendingLink | null {
+export async function readPendingLink(prisma: PrismaLike, token: string | undefined): Promise<PendingLink | null> {
   if (!token) return null;
-  const link = pendingLinks.get(token);
-  if (!link || link.expires < Date.now()) {
-    pendingLinks.delete(token ?? '');
+  const row = await prisma.pendingAccountLink.findUnique({ where: { tokenHash: hashLinkToken(token) } });
+  if (!row) return null;
+  if (row.expiresAt.getTime() < Date.now()) {
+    await deletePendingLink(prisma, token);
     return null;
   }
-  return link;
+  const data = row.data as unknown as PendingLinkData;
+  return {
+    ...data,
+    userId: row.userId,
+    expires: row.expiresAt.getTime(),
+    failedAttempts: row.failedAttempts,
+  };
+}
+
+/** Fehlversuch atomar zählen (auch bei gleichzeitigen Anfragen auf mehreren Instanzen). Liefert den neuen Stand. */
+export async function recordFailedLinkAttempt(prisma: PrismaLike, token: string): Promise<number> {
+  const rows = await prisma.$queryRaw<{ failed_attempts: number }[]>`
+    UPDATE pending_account_links SET failed_attempts = failed_attempts + 1
+    WHERE token_hash = ${hashLinkToken(token)}
+    RETURNING failed_attempts`;
+  return rows[0]?.failed_attempts ?? Number.POSITIVE_INFINITY;
+}
+
+/** Verknüpfung verwerfen */
+export async function deletePendingLink(prisma: PrismaLike, token: string): Promise<void> {
+  await prisma.pendingAccountLink.deleteMany({ where: { tokenHash: hashLinkToken(token) } });
+}
+
+/** Verknüpfung einlösen: true nur für genau eine Anfrage, auch wenn zwei gleichzeitig bestätigen */
+export async function consumePendingLink(prisma: PrismaLike, token: string): Promise<boolean> {
+  const { count } = await prisma.pendingAccountLink.deleteMany({
+    where: { tokenHash: hashLinkToken(token), expiresAt: { gt: new Date() } },
+  });
+  return count === 1;
+}
+
+/** Abgelaufene Verknüpfungen löschen (Job shared-state-cleanup) */
+export async function purgeExpiredPendingLinks(prisma: PrismaLike): Promise<number> {
+  const { count } = await prisma.pendingAccountLink.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+  return count;
 }
 
 /** Profil der angemeldeten Person inkl. Heimabteilung und Stufen (GET /api/auth/me) */

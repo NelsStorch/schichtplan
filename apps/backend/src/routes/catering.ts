@@ -42,7 +42,7 @@ const BatchParams = SlugParams.extend({ batchId: z.string().uuid() });
 const ScanQuery = z.object({ code: z.string().max(200).optional() });
 
 /** Falsche Stand-PINs pro IP und Anlass: 10 Versuche in 15 Minuten (ein 4-stelliger PIN ist schnell durchprobiert) */
-const staffPinLimiter = createRateLimiter(15 * 60 * 1000, 10);
+const staffPinLimiter = createRateLimiter('catering.staffPinLimiter', 15 * 60 * 1000, 10);
 
 /**
  * Basis-URL für die QR-Codes auf Papier-Bons. Der Host muss zur eigenen Domain gehören (lokal auch
@@ -132,12 +132,12 @@ export const cateringRoutes: FastifyPluginAsync = async (fastify) => {
     }
 
     const limitKey = `${request.ip}:${event.id}`;
-    if (staffPinLimiter.isBlocked(limitKey)) {
+    if (await staffPinLimiter.isBlocked(limitKey)) {
       reply.fail(429, 'catering.tooManyPinAttempts');
       return null;
     }
     if (!givenPin || !samePin(givenPin, expected)) {
-      if (givenPin) staffPinLimiter.hit(limitKey);
+      if (givenPin) await staffPinLimiter.hit(limitKey);
       reply.status(401).send({
         error: givenPin ? 'Stand-PIN ist falsch' : 'Stand-PIN erforderlich',
         needsPin: true,

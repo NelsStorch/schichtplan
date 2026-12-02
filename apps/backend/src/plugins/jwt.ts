@@ -180,7 +180,7 @@ const jwtPlugin: FastifyPluginAsync = async (fastify) => {
 
   const adminConfig = adminSecurityConfig();
   // Änderungen pro Admin: 60 in 10 Minuten (normale Arbeit kommt nie hin, ein Skript schon)
-  const adminWriteLimiter = createRateLimiter(10 * 60 * 1000, 60);
+  const adminWriteLimiter = createRateLimiter('jwt.adminWriteLimiter', 10 * 60 * 1000, 60);
 
   fastify.decorate('requireGlobalAdmin', async (request: FastifyRequest, reply: FastifyReply) => {
     const header = (name: string) => {
@@ -221,7 +221,7 @@ const jwtPlugin: FastifyPluginAsync = async (fastify) => {
       expiresAt: new Date(issuedAt.getTime() + adminConfig.maxSessionAgeSeconds * 1000),
     };
 
-    if (request.method !== 'GET' && request.method !== 'HEAD' && adminWriteLimiter.hit(request.user.id)) {
+    if (request.method !== 'GET' && request.method !== 'HEAD' && await adminWriteLimiter.hit(request.user.id)) {
       request.log.warn({ adminId: request.user.id, url: request.url }, 'Admin-Schnittstelle: Versuchsbremse');
       return reply.fail(429, 'auth.adminTooManyChanges');
     }

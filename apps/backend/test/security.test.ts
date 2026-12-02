@@ -640,7 +640,7 @@ describe.skipIf(!hasTestDb)('Sicherheit der API', () => {
         payload: { code: totpCode(secret, step) },
       });
 
-      const linkToken = createPendingLink({
+      const linkToken = await createPendingLink(app.prisma, {
         profile: { id: 777888, email: 'twofa-link@example.com', first_name: 'Anna', last_name: 'Test' },
         returnTo: '/',
         tenantSlug: null,
