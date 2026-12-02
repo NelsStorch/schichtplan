@@ -77,3 +77,74 @@ jobs:
             UMAMI_SCRIPT_URL=${{ vars.UMAMI_SCRIPT_URL }}
           cache-from: type=gha,scope=schichtplan-${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=schichtplan-${{ matrix.name }}
+
+  gitops:
+    name: Auto-Deploy Dev & Prod-Freigabe-PR (Argo CD)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dev automatisch ausrollen & Prod-PR in NelsStorch/infra erstellen
+        env:
+          INFRA_TOKEN: ${{ secrets.INFRA_PUSH_TOKEN }}
+          TARGET_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          TAG="${TARGET_SHA::12}"
+          git clone "https://x-access-token:${INFRA_TOKEN}@github.com/NelsStorch/infra.git" /tmp/infra
+          cd /tmp/infra
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # 1) DEV: direkt auf main pushen -> Argo CD rollt schichtplan-dev sofort automatisch aus
+          python3 - <<PY
+          import re
+          path = "k8s/schichtplan-dev/01-workloads.yaml"
+          tag = "${TAG}"
+          with open(path, "r", encoding="utf-8") as f:
+              src = f.read()
+          for svc in ("backend", "web", "landing", "login", "admin", "hilfe"):
+              repo = f"ghcr.io/nelsstorch/schichtplan-{svc}"
+              src, _ = re.subn(re.escape(repo) + r":[A-Za-z0-9._-]+", f"{repo}:{tag}", src)
+          with open(path, "w", encoding="utf-8", newline="\n") as f:
+              f.write(src)
+          PY
+
+          if ! git diff --quiet; then
+            git add k8s/schichtplan-dev/01-workloads.yaml
+            git commit -m "chore(gitops): auto-deploy schichtplan-dev:${TAG}"
+            for i in 1 2 3; do
+              git push origin main && break
+              git pull --rebase origin main
+              sleep 2
+            done
+          fi
+
+          # 2) PROD: Promotion-Branch + Pull Request fuer manuelle Freigabe in Git
+          git checkout -B promote/schichtplan-prod origin/main
+          python3 - <<PY
+          import re
+          tag = "${TAG}"
+          for path in ("k8s/schichtplan/01-workloads.yaml", "k8s/schichtplan/03-migrate-job.yaml"):
+              with open(path, "r", encoding="utf-8") as f:
+                  src = f.read()
+              for svc in ("backend", "web", "landing", "login", "admin", "hilfe"):
+                  repo = f"ghcr.io/nelsstorch/schichtplan-{svc}"
+                  src, _ = re.subn(re.escape(repo) + r":[A-Za-z0-9._-]+", f"{repo}:{tag}", src)
+              with open(path, "w", encoding="utf-8", newline="\n") as f:
+                  f.write(src)
+          PY
+
+          if git diff --quiet; then
+            echo "schichtplan-prod ist bereits auf ${TAG}."
+            exit 0
+          fi
+
+          git add k8s/schichtplan/01-workloads.yaml k8s/schichtplan/03-migrate-job.yaml
+          git commit -m "chore(release): promote schichtplan-prod to ${TAG}"
+          git push -f origin promote/schichtplan-prod
+
+          curl -sS -X POST \
+            -H "Authorization: Bearer ${INFRA_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/NelsStorch/infra/pulls \
+            -d "{\"title\":\"Release: schichtplan-prod (${TAG})\",\"head\":\"promote/schichtplan-prod\",\"base\":\"main\",\"body\":\"Automatisch nach Dev-Deploy erstellt. Nach Pruefung auf dev.cevi-schichtplan.ch diesen PR mergen, damit Argo CD Prisma-Migration (PreSync) + Prod ausrollt.\"}" || true
