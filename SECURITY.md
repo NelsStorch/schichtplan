@@ -17,9 +17,6 @@ Wenn du eine Sicherheitslücke oder ein Datenschutzproblem in dieser Plattform e
 Am einfachsten meldest du eine Lücke vertraulich direkt über GitHub:
 * **GitHub:** [Sicherheitslücke melden](https://github.com/NelsStorch/schichtplan/security/advisories/new) (Tab *Security* → *Report a vulnerability*)
 
-Alternativ per E-Mail:
-* **E-Mail:** [admin@cevi-schichtplan.ch](mailto:admin@cevi-schichtplan.ch)
-
 Bitte gib in deiner Meldung folgende Details an:
 1. Eine präzise Beschreibung der Schwachstelle
 2. Schritte zur Reproduktion (Proof-of-Concept, Requests oder Screenshots)
