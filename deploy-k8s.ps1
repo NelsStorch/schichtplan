@@ -426,7 +426,7 @@ foreach ($svc in $Services) {
     if ($LASTEXITCODE -ne 0) { Stop-Deploy "Image-Update fuer deployment/$svc fehlgeschlagen." }
     if ($BuildNodeName) {
         $nsPatch = "{`"spec`":{`"template`":{`"spec`":{`"nodeSelector`":{`"kubernetes.io/hostname`":`"$BuildNodeName`"}}}}}"
-        Invoke-Kubectl "-n $Namespace patch deployment/$svc --type=strategic -p '$nsPatch'" | Out-Null
+        Invoke-Kubectl "-n $Namespace patch deployment/$svc --type=strategic --patch-file=-" $nsPatch | Out-Null
     }
     if ($ImageTag -eq 'latest') {
         Invoke-Kubectl "-n $Namespace rollout restart deployment/$svc" | Out-Null
