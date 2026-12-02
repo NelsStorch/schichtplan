@@ -418,11 +418,16 @@ spec:
 
 # 4. Deployments aktualisieren und ausrollen
 Step "4. Deployments in '$Namespace' aktualisieren ($ImageTag)"
+$BuildNodeName = if ($UseLocalBuild -and $K8sSshHost) { (ssh -n $K8sSshHost "hostname" 2>$null).Trim() } else { "" }
 foreach ($svc in $Services) {
     $img = "${ImagePrefix}/schichtplan-${svc}:${ImageTag}"
     Write-Host "  -> $svc = $img"
     Invoke-Kubectl "-n $Namespace set image deployment/$svc $svc=$img" | Out-Null
     if ($LASTEXITCODE -ne 0) { Stop-Deploy "Image-Update fuer deployment/$svc fehlgeschlagen." }
+    if ($BuildNodeName) {
+        $nsPatch = "{`"spec`":{`"template`":{`"spec`":{`"nodeSelector`":{`"kubernetes.io/hostname`":`"$BuildNodeName`"}}}}}"
+        Invoke-Kubectl "-n $Namespace patch deployment/$svc --type=strategic -p '$nsPatch'" | Out-Null
+    }
     if ($ImageTag -eq 'latest') {
         Invoke-Kubectl "-n $Namespace rollout restart deployment/$svc" | Out-Null
     }
