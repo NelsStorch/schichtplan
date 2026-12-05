@@ -751,7 +751,7 @@ const hitobitoAuthRoutes: FastifyPluginAsync = async (fastify) => {
         summary: 'Cevi.DB-Konto mit Passwort bestätigen und verknüpfen',
         description: 'Bestätigt die Kontoverknüpfung mit dem bisherigen Kontopasswort (und ggf. Zwei-Faktor-Code).',
         body: z.object({
-          password: z.string().describe('Passwort des bestehenden Kontos'),
+          password: z.string().min(1).describe('Passwort des bestehenden Kontos'),
           code: z.string().trim().max(40).optional().describe('6-stelliger Zwei-Faktor-Code oder Wiederherstellungscode'),
         }),
       },
@@ -768,8 +768,8 @@ const hitobitoAuthRoutes: FastifyPluginAsync = async (fastify) => {
     const password = typeof body.password === 'string' ? body.password : '';
     const code = typeof body.code === 'string' ? body.code.trim() : '';
     const user = await fastify.prisma.user.findUnique({ where: { id: link.userId } });
-    // Der Vergleich läuft immer über bcrypt; ein leeres Passwort oder fehlender Hash zählt nur als Fehlversuch
-    const passwordOk = user?.passwordHash ? (await bcrypt.compare(password, user.passwordHash)) && password.length > 0 : false;
+    // Der Vergleich läuft immer über bcrypt; fehlender Hash zählt nur als Fehlversuch (leeres Passwort wird schon vom Schema abgelehnt)
+    const passwordOk = user?.passwordHash ? await bcrypt.compare(password, user.passwordHash) : false;
     if (!user || !passwordOk) {
       if ((await recordFailedLinkAttempt(fastify.prisma, token!)) >= MAX_LINK_ATTEMPTS) {
         await deletePendingLink(fastify.prisma, token!);
