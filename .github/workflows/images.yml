@@ -84,6 +84,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      # Volle Historie, damit die Commits seit dem Prod-Stand im Freigabe-PR gelistet werden koennen
+      - name: App-Repo auschecken (fuer Changelog)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+          path: app
+          persist-credentials: false
+
       - name: Dev automatisch ausrollen & Prod-PR in NelsStorch/infra erstellen
         env:
           INFRA_TOKEN: ${{ secrets.INFRA_PUSH_TOKEN }}
@@ -121,6 +130,7 @@ jobs:
 
           # 2) PROD: Promotion-Branch + Pull Request fuer manuelle Freigabe in Git
           git checkout -B promote/schichtplan-prod origin/main
+          OLD_TAG=$(grep -oP 'schichtplan-backend:\K[A-Za-z0-9._-]+' k8s/schichtplan/01-workloads.yaml | head -n1 || true)
           python3 - <<PY
           import re
           tag = "${TAG}"
@@ -143,8 +153,10 @@ jobs:
           git commit -m "chore(release): promote schichtplan-prod to ${TAG}"
           git push -f origin promote/schichtplan-prod
 
-          curl -sS -X POST \
-            -H "Authorization: Bearer ${INFRA_TOKEN}" \
-            -H "Accept: application/vnd.github+json" \
-            https://api.github.com/repos/NelsStorch/infra/pulls \
-            -d "{\"title\":\"Release: schichtplan-prod (${TAG})\",\"head\":\"promote/schichtplan-prod\",\"base\":\"main\",\"body\":\"Automatisch nach Dev-Deploy erstellt. Nach Pruefung auf dev.cevi-schichtplan.ch diesen PR mergen, damit Argo CD Prisma-Migration (PreSync) + Prod ausrollt.\"}" || true
+          # PR anlegen (falls noch keiner offen) und Commits seit dem Prod-Stand als Kommentar posten
+          PR_HEAD="promote/schichtplan-prod" \
+          PR_TITLE="Release: schichtplan-prod (${TAG})" \
+          PR_BODY="Automatisch nach Dev-Deploy erstellt. Nach Pruefung auf dev.cevi-schichtplan.ch diesen PR mergen, damit Argo CD Prisma-Migration (PreSync) + Prod ausrollt." \
+          OLD_TAG="${OLD_TAG}" TAG="${TAG}" \
+          APP_DIR="${GITHUB_WORKSPACE}/app" APP_REPO="${GITHUB_REPOSITORY}" \
+            python3 .github/scripts/promote-pr.py
