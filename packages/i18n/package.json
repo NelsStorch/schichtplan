@@ -28,11 +28,11 @@
     "check": "tsc && node scripts/check-i18n.mjs"
   },
   "devDependencies": {
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.1"
   },
   "dependencies": {
     "@formatjs/icu-messageformat-parser": "^3.5.23",
-    "use-intl": "^4.15.1"
+    "use-intl": "^4.16.2"
   }
 }
