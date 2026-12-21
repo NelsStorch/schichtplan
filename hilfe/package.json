@@ -14,12 +14,12 @@
     "preview": "astro preview --port 3004"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.43.2",
-    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
-    "@fontsource-variable/geist": "^5.3.0",
-    "@fontsource-variable/geist-mono": "^5.3.0",
-    "@lucide/astro": "^1.87.0",
-    "astro": "^7.4.14",
+    "@astrojs/starlight": "^0.43.3",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@lucide/astro": "^1.94.0",
+    "astro": "^7.5.2",
     "sharp": "^0.35.6"
   }
 }
