@@ -29,3 +29,13 @@ $K8sBackendSecretDev  = "schichtplan-dev-backend-env"
 # Domains fuer den abschliessenden Health-Check (erste Domain ist Haupt-Domain)
 $K8sDomainsProd = @("schichtplan.example.org")
 $K8sDomainsDev  = @("dev.schichtplan.example.org")
+
+# --- Optional: Rollout ueber Argo CD (GitOps) ---
+# Verwaltet Argo CD die Namespaces, hier das Repo mit den Manifesten eintragen: deploy-k8s.ps1 schreibt den Image-Tag
+# dorthin (Push auf main) und wartet auf Argo CD. Leer lassen, wenn der Cluster ohne Argo CD laeuft.
+$K8sGitOpsRepo = ""
+# Ordner der Manifeste im GitOps-Repo und Namen der Argo-CD-Applications
+$K8sGitOpsPathProd = "k8s/schichtplan"
+$K8sGitOpsPathDev  = "k8s/schichtplan-dev"
+$K8sArgoAppProd = "app-schichtplan"
+$K8sArgoAppDev  = "app-schichtplan-dev"

@@ -29,7 +29,10 @@
     [switch]$SkipCheck,
 
     # Notfall-Option: CI-/Image-/Dev-Pruefung fuer Prod ueberspringen
-    [switch]$Force
+    [switch]$Force,
+
+    # Nur mit GitOps (Argo CD): zeigt die Aenderung am infra-Repo, ohne zu bauen, zu pushen oder zu deployen
+    [switch]$DryRun
 )
 
 if ($Dev)  { $Environment = 'dev' }
@@ -50,6 +53,10 @@ $Dot        = [char]0x00B7
 #   - Prod: ausschliesslich ueber fertige GHCR-Images nach gruener CI + vorherigem Dev-Deploy
 #   - Dev:  zieht fertige GHCR-Images ODER baut bei uncommitteten/lokalen Aenderungen automatisch
 #           per podman direkt auf dem Cluster-Host, damit Aenderungen vor dem Commit testbar sind.
+#
+# Mit $K8sGitOpsRepo (deploy.config.ps1) laeuft der Rollout ueber Argo CD: Das Skript schreibt den Image-Tag in das
+# GitOps-Repo und wartet, bis Argo CD ihn ausgerollt hat. Direkte Aenderungen im Cluster setzt Argo CD (selfHeal)
+# sofort zurueck. Ohne $K8sGitOpsRepo setzt das Skript die Images direkt per kubectl (Cluster ohne Argo CD).
 
 $ConfigFile = Join-Path $PSScriptRoot "deploy.config.ps1"
 if (-not (Test-Path $ConfigFile)) {
@@ -64,11 +71,21 @@ if (-not $K8sImageRegistry)     { $K8sImageRegistry     = "ghcr.io/nelsstorch" }
 if (-not $K8sBackendSecretProd) { $K8sBackendSecretProd = "schichtplan-backend-env" }
 if (-not $K8sBackendSecretDev)  { $K8sBackendSecretDev  = "schichtplan-dev-backend-env" }
 
+if (-not $K8sGitOpsPathProd)    { $K8sGitOpsPathProd    = "k8s/schichtplan" }
+if (-not $K8sGitOpsPathDev)     { $K8sGitOpsPathDev     = "k8s/schichtplan-dev" }
+if (-not $K8sArgoAppProd)       { $K8sArgoAppProd       = "app-schichtplan" }
+if (-not $K8sArgoAppDev)        { $K8sArgoAppDev        = "app-schichtplan-dev" }
+$UseGitOps     = [bool]$K8sGitOpsRepo
+$GitOpsPath    = if ($Environment -eq 'dev') { $K8sGitOpsPathDev } else { $K8sGitOpsPathProd }
+$ArgoApp       = if ($Environment -eq 'dev') { $K8sArgoAppDev } else { $K8sArgoAppProd }
+$GitOpsClone   = Join-Path ([System.IO.Path]::GetTempPath()) "schichtplan-gitops-$PID"
+
 $Namespace     = if ($Environment -eq 'dev') { $K8sNamespaceDev } else { $K8sNamespaceProd }
 $BackendSecret = if ($Environment -eq 'dev') { $K8sBackendSecretDev } else { $K8sBackendSecretProd }
 $Domains       = if ($Environment -eq 'dev') { @($K8sDomainsDev) } else { @($K8sDomainsProd) }
 $StartTime     = Get-Date
 $script:CurrentStep = "Vorbereitung"
+$RollbackHint  = ""
 
 $Dockerfiles = @{
     backend = "apps/backend/Dockerfile"
@@ -92,7 +109,7 @@ function Limit-Text([string]$text, [int]$max) {
 
 function Send-DiscordNotification($title, $description, $color = 3066993, $fields = @(), $url = $null) {
     $webhook = if ($DiscordWebhookUrl) { $DiscordWebhookUrl } else { $env:DISCORD_WEBHOOK_URL }
-    if (-not $webhook) { return }
+    if (-not $webhook -or $DryRun) { return }
 
     $embed = @{
         title       = $title
@@ -143,7 +160,115 @@ function Stop-Deploy($reason) {
     if ($commit) { $info += "`n**Stand:** $commit" }
     Send-DiscordNotification -title "$IconCross K8s-Deployment fehlgeschlagen ($Environment)" -description $info -color 15158332
     Remove-Item (Join-Path $PSScriptRoot "deploy-k8s-dev.tar.gz") -ErrorAction SilentlyContinue
+    Remove-GitOpsClone
     exit 1
+}
+
+function Remove-GitOpsClone {
+    if (Test-Path $GitOpsClone) { Remove-Item $GitOpsClone -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+# Schreibt den Image-Tag der gewaehlten Dienste in die Manifeste des GitOps-Repos und pusht auf main.
+# Arbeitet in einem eigenen temporaeren Klon: ein lokaler Checkout des Repos bleibt unberuehrt.
+# Ergebnis: $script:GitOpsCommit (voller SHA), $script:PreviousTags (bisherige Tags pro Dienst)
+function Publish-GitOpsTag {
+    Remove-GitOpsClone
+    git -c core.autocrlf=false clone --quiet --depth 1 --branch main --config core.autocrlf=false $K8sGitOpsRepo $GitOpsClone
+    if ($LASTEXITCODE -ne 0) { Stop-Deploy "GitOps-Repo konnte nicht geklont werden (Zugriff pruefen)." }
+
+    $utf8 = New-Object System.Text.UTF8Encoding $false
+    $label = if ($Services.Count -eq $AllServices.Count) { "" } else { " ($($Services -join ', '))" }
+    for ($try = 1; $try -le 5; $try++) {
+        $manifestDir = Join-Path $GitOpsClone $GitOpsPath
+        if (-not (Test-Path $manifestDir)) { Stop-Deploy "Ordner '$GitOpsPath' fehlt im GitOps-Repo." }
+        $script:PreviousTags = [ordered]@{}
+        foreach ($file in Get-ChildItem $manifestDir -Filter *.yaml -File) {
+            $src = [System.IO.File]::ReadAllText($file.FullName, $utf8)
+            $new = $src
+            foreach ($svc in $Services) {
+                $pattern = "(?<=image:\s*)" + [regex]::Escape("$ImagePrefix/schichtplan-$svc") + ":(?<tag>[A-Za-z0-9._-]+)"
+                $m = [regex]::Match($new, $pattern)
+                if ($m.Success) {
+                    if (-not $script:PreviousTags.Contains($svc)) { $script:PreviousTags[$svc] = $m.Groups['tag'].Value }
+                    $new = [regex]::Replace($new, $pattern, "$ImagePrefix/schichtplan-${svc}:$ImageTag")
+                }
+            }
+            if ($new -cne $src) { [System.IO.File]::WriteAllText($file.FullName, $new, $utf8) }
+        }
+        $missing = @($Services | Where-Object { -not $script:PreviousTags.Contains($_) })
+        if ($missing.Count -gt 0) {
+            Stop-Deploy "Kein Image '$ImagePrefix/schichtplan-<dienst>' in '$GitOpsPath' gefunden fuer: $($missing -join ', ')"
+        }
+
+        git -C $GitOpsClone --no-pager diff --quiet
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "GitOps-Repo steht bereits auf $ImageTag, kein Commit noetig." -ForegroundColor Yellow
+            $script:GitOpsCommit = "$(git -C $GitOpsClone rev-parse HEAD)".Trim()
+            return
+        }
+        git -C $GitOpsClone --no-pager diff --unified=0 | Where-Object { $_ -match '^[-+]\s+(- )?image:' } | ForEach-Object { Write-Host "  $_" }
+        if ($DryRun) { return }
+
+        git -C $GitOpsClone commit --quiet -a -m "chore(gitops): manueller Deploy ${Namespace}:$ImageTag$label"
+        if ($LASTEXITCODE -ne 0) { Stop-Deploy "Commit im GitOps-Repo fehlgeschlagen." }
+        git -C $GitOpsClone push --quiet origin HEAD:main
+        if ($LASTEXITCODE -eq 0) {
+            $script:GitOpsCommit = "$(git -C $GitOpsClone rev-parse HEAD)".Trim()
+            Write-Host "Gepusht: $($script:GitOpsCommit.Substring(0, 12))" -ForegroundColor Green
+            return
+        }
+        # Jemand war schneller (z. B. die CI): neuesten Stand holen und die Aenderung darauf neu anwenden
+        Write-Host "Push abgelehnt, neuer Versuch auf aktuellem Stand ($try/5)..." -ForegroundColor Yellow
+        git -C $GitOpsClone fetch --quiet --depth 1 origin main
+        git -C $GitOpsClone reset --quiet --hard FETCH_HEAD
+        Start-Sleep -Seconds 2
+    }
+    Stop-Deploy "Push ins GitOps-Repo ist fuenfmal fehlgeschlagen. Am Cluster wurde nichts veraendert."
+}
+
+# Wartet, bis alle Dienste im Cluster wirklich mit dem neuen Image laufen. "rollout status" allein genuegt nicht:
+# Es meldet auch dann Erfolg, wenn Argo CD noch nichts uebernommen oder das Image wieder zurueckgesetzt hat.
+function Wait-GitOpsRollout([int]$TimeoutMinutes = 25) {
+    # Argo CD sofort nachsehen lassen (sonst bis zu einige Minuten Verzoegerung)
+    Invoke-Kubectl "-n argocd annotate application $ArgoApp argocd.argoproj.io/refresh=normal --overwrite" | Out-Null
+    $columns = "custom-columns=N:.metadata.name,I:.spec.template.spec.containers[0].image,G:.metadata.generation,O:.status.observedGeneration,W:.spec.replicas,U:.status.updatedReplicas,A:.status.availableReplicas,T:.status.replicas"
+    $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
+    $lastText = ""; $badPolls = 0
+    while ((Get-Date) -lt $deadline) {
+        $ready = @()
+        foreach ($line in @(Invoke-Kubectl "-n $Namespace get deployments --no-headers -o '$columns'")) {
+            $c = @("$line".Trim() -split '\s+')
+            if ($c.Count -lt 8 -or $Services -notcontains $c[0]) { continue }
+            $rolledOut = $c[2] -eq $c[3] -and $c[4] -eq $c[5] -and $c[4] -eq $c[6] -and $c[4] -eq $c[7]
+            if ($c[1] -ceq "$ImagePrefix/schichtplan-$($c[0]):$ImageTag" -and $rolledOut) { $ready += $c[0] }
+        }
+        $open = @($Services | Where-Object { $ready -notcontains $_ })
+        if ($open.Count -eq 0) {
+            Write-Host "  Alle Dienste laufen auf $ImageTag" -ForegroundColor Green
+            return
+        }
+        $text = "  Bereit: $($ready.Count)/$($Services.Count), ausstehend: $($open -join ', ')"
+        if ($text -ne $lastText) { Write-Host $text; $lastText = $text }
+
+        # Fehlgeschlagener Sync, z. B. weil der Migrations-Job (PreSync) scheitert
+        $op = @("$(Invoke-Kubectl "-n argocd get application $ArgoApp --no-headers -o 'custom-columns=P:.status.operationState.phase,R:.status.operationState.syncResult.revision'")".Trim() -split '\s+')
+        if ($op.Count -ge 2 -and $op[0] -in @('Failed', 'Error') -and $op[1] -eq $script:GitOpsCommit) {
+            Stop-Deploy "Argo CD konnte den Stand nicht ausrollen (Sync $($op[0])). Details: kubectl -n argocd describe application $ArgoApp"
+        }
+
+        # Pods mit dem neuen Image, die nicht starten: nach drei Abfragen in Folge aufgeben
+        $podColumns = "custom-columns=N:.metadata.name,I:.spec.containers[0].image,R:.status.containerStatuses[*].state.waiting.reason,X:.status.initContainerStatuses[*].state.waiting.reason"
+        $broken = @(Invoke-Kubectl "-n $Namespace get pods --no-headers -o '$podColumns'" |
+            Where-Object { $_ -match "/schichtplan-($($Services -join '|')):$([regex]::Escape($ImageTag))\s" -and $_ -match 'CrashLoopBackOff|ImagePullBackOff|ErrImage|InvalidImageName|CreateContainerConfigError' })
+        $badPolls = if ($broken.Count -gt 0) { $badPolls + 1 } else { 0 }
+        if ($badPolls -ge 3) {
+            $broken | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
+            Stop-Deploy "Neue Pods starten nicht: $(($broken | ForEach-Object { ($_ -split '\s+')[0] }) -join ', '). $RollbackHint"
+        }
+        Start-Sleep -Seconds 10
+    }
+    Invoke-Kubectl "-n $Namespace get events --field-selector type=Warning --sort-by=.lastTimestamp" | Select-Object -Last 5 | ForEach-Object { Write-Host "  $_" -ForegroundColor Yellow }
+    Stop-Deploy "Nach $TimeoutMinutes Minuten laufen noch nicht alle Dienste auf $ImageTag (ausstehend: $($open -join ', ')). $RollbackHint"
 }
 
 Set-Location $PSScriptRoot
@@ -196,7 +321,9 @@ if ($UseLocalBuild -and -not $PSBoundParameters.ContainsKey('Services')) {
 }
 
 if ($UseLocalBuild) {
-    $ImagePrefix = "docker.io/library"
+    # Mit GitOps denselben Image-Namen wie die GHCR-Images: So findet die CI die Zeile beim naechsten Deploy wieder.
+    # Das Image wird nicht hochgeladen, es liegt nur auf dem Build-Node (imagePullPolicy: IfNotPresent).
+    $ImagePrefix = if ($UseGitOps) { $K8sImageRegistry } else { "docker.io/library" }
     $ImageTag    = "dev-$(Get-Date -Format yyyyMMdd-HHmmss)"
     $PullPolicy  = "IfNotPresent"
 } else {
@@ -212,8 +339,19 @@ if ($dirty.Count -gt 0) {
     Write-Host "Lokale Aenderungen: $($dirty.Count) Datei(en) werden mitgebaut." -ForegroundColor Yellow
 }
 
+if ($UseGitOps) {
+    Write-Host "Rollout: ueber Argo CD ($ArgoApp, $GitOpsPath)$(if ($DryRun) { ' - PROBELAUF, es wird nichts veraendert' })"
+    if ($ImageTag -eq 'latest') { Stop-Deploy "Mit Argo CD braucht es einen festen Tag: -UseLatest wird nicht unterstuetzt, stattdessen -Tag <sha> verwenden." }
+    if ($SkipMigrate) { Write-Host "Hinweis: -SkipMigrate wirkt mit Argo CD nicht, die Migration steckt in den Manifesten." -ForegroundColor Yellow }
+} elseif ($DryRun) {
+    Stop-Deploy "-DryRun gibt es nur mit GitOps (`$K8sGitOpsRepo in deploy.config.ps1)."
+}
+# Lokal gebaute Images liegen nur auf dem Build-Node und sind ungeprueft: nie auf Prod, auch nicht mit -Force
+if ($Environment -eq 'prod' -and $ImageTag -match '^dev-') { Stop-Deploy "'$ImageTag' ist ein lokaler Dev-Build und darf nicht auf Prod." }
+
 # 1. Voraussetzungen pruefen (Prod: strikt CI + GHCR + Dev-Sperre; Dev-GHCR: CI + GHCR)
-if (-not $UseLocalBuild -and -not $Force -and $ImageTag -ne 'latest') {
+# Dev mit explizitem -Tag (z. B. Zurueckwechseln) braucht keine CI-Pruefung des aktuellen Commits
+if (-not $UseLocalBuild -and -not $Force -and $ImageTag -ne 'latest' -and -not ($Environment -eq 'dev' -and $Tag)) {
     Step "1. Voraussetzungen pruefen (Git, CI, GHCR-Images, Dev-Stand)"
     if ($Environment -eq 'prod' -and $dirty.Count -gt 0) {
         Stop-Deploy "Es gibt nicht committete Dateien. Fuer Prod muss alles committet und gepusht sein. (Notfall: -Force)"
@@ -303,6 +441,34 @@ if ($LASTEXITCODE -ne 0) {
     Stop-Deploy "Namespace '$Namespace' nicht erreichbar (kubectl/SSH pruefen)."
 }
 
+$ManagedBy = "$(Invoke-Kubectl "-n $Namespace get deployment $($Services[0]) --no-headers -o 'custom-columns=A:.metadata.annotations.argocd\.argoproj\.io/tracking-id'")".Trim()
+$ManagedByArgo = $ManagedBy -and $ManagedBy -ne '<none>'
+if ($ManagedByArgo -and -not $UseGitOps) {
+    Stop-Deploy "Argo CD verwaltet '$Namespace' und wuerde direkte Aenderungen sofort zuruecksetzen. `$K8sGitOpsRepo in deploy.config.ps1 setzen (siehe deploy.config.example.ps1)."
+}
+if ($UseGitOps -and -not $ManagedByArgo) {
+    Stop-Deploy "`$K8sGitOpsRepo ist gesetzt, aber '$Namespace' wird nicht von Argo CD verwaltet."
+}
+
+if ($DryRun) {
+    Step "Probelauf: Aenderungen im GitOps-Repo"
+    Publish-GitOpsTag
+    Remove-GitOpsClone
+    Write-Host "`nProbelauf beendet, nichts veraendert." -ForegroundColor Green
+    exit 0
+}
+
+# LocalBuild-Images liegen nur auf dem Build-Node: Pods muessen dort laufen
+$BuildNodeName = if ($UseLocalBuild -and $K8sSshHost) { "$(ssh -n $K8sSshHost "hostname" 2>$null)".Trim() } else { "" }
+if ($UseGitOps -and $UseLocalBuild) {
+    $pinned = @(Invoke-Kubectl "-n $Namespace get deployments --no-headers -o 'custom-columns=N:.metadata.name,H:.spec.template.spec.nodeSelector.kubernetes\.io/hostname'")
+    foreach ($svc in $Services) {
+        if (-not ($pinned | Where-Object { $_ -match "^$svc\s+$([regex]::Escape($BuildNodeName))\s*$" })) {
+            Stop-Deploy "deployment/$svc ist im GitOps-Repo nicht auf den Build-Node '$BuildNodeName' festgelegt (nodeSelector). Ein lokaler Build waere dort nicht verfuegbar."
+        }
+    }
+}
+
 # 2b. Optionaler LocalBuild fuer Dev direkt auf dem K3s-Host (mit podman -> k3s ctr)
 if ($UseLocalBuild) {
     if (-not $K8sSshHost) {
@@ -310,7 +476,8 @@ if ($UseLocalBuild) {
     }
     Step "2b. Lokalen Stand packen, auf K3s-Host bauen und importieren"
     $ArchivePath = Join-Path $PSScriptRoot "deploy-k8s-dev.tar.gz"
-    tar.exe --exclude="node_modules" --exclude=".git" --exclude="dist" --exclude="out" --exclude=".next" --exclude=".env*" --exclude="backups" --exclude="*.dump" --exclude="*.sql.gz" --exclude="test-results" --exclude="playwright-report" --exclude=".turbo" --exclude="coverage" --exclude=".claude" --exclude="deploy.config.ps1" --exclude="deploy.config.sh" --exclude="deploy-k8s-dev.tar.gz" --exclude="deploy.tar.gz" -czf $ArchivePath .
+    # Fester Pfad: aus Git Bash gestartet laege sonst GNU tar zuerst im PATH, das keine Laufwerkspfade (C:\) versteht
+    & "$env:SystemRoot\System32\tar.exe" --exclude="node_modules" --exclude=".git" --exclude="dist" --exclude="out" --exclude=".next" --exclude=".env*" --exclude="backups" --exclude="*.dump" --exclude="*.sql.gz" --exclude="test-results" --exclude="playwright-report" --exclude=".turbo" --exclude="coverage" --exclude=".claude" --exclude="deploy.config.ps1" --exclude="deploy.config.sh" --exclude="deploy-k8s-dev.tar.gz" --exclude="deploy.tar.gz" -czf $ArchivePath .
     if ($LASTEXITCODE -ne 0) { Stop-Deploy "Archiv konnte nicht erstellt werden." }
 
     ssh -n $K8sSshHost "rm -rf /tmp/schichtplan-dev-build && mkdir -p /tmp/schichtplan-dev-build"
@@ -334,7 +501,7 @@ TAG='__TAG__'
 MAX=__MAX__
 
 build_one() {
-  local svc="$1" df="$2" img="docker.io/library/schichtplan-$1:__TAG__" start=$SECONDS rc=0
+  local svc="$1" df="$2" img="__PREFIX__/schichtplan-$1:__TAG__" start=$SECONDS rc=0
   echo "  -> $svc: Build gestartet"
   {
     nice -n 10 ionice -c 2 -n 7 podman build --format docker -f "$df" --build-arg "APP_REVISION=$TAG" -t "$img" . &&
@@ -368,7 +535,7 @@ done
 podman image prune -f --filter until=168h >/dev/null 2>&1 || true
 exit $failed
 '@
-    $buildScript = $buildScript.Replace('__TAG__', $ImageTag).Replace('__MAX__', "$parallel").Replace('__PAIRS__', $svcPairs)
+    $buildScript = $buildScript.Replace('__TAG__', $ImageTag).Replace('__PREFIX__', $ImagePrefix).Replace('__MAX__', "$parallel").Replace('__PAIRS__', $svcPairs)
     Write-Host "Baue $($Services.Count) Dienst(e), bis zu $parallel parallel..."
     ($buildScript -replace "`r`n", "`n") | ssh $K8sSshHost "tr -d '\r' | sed 's/\xEF\xBB\xBF//g' | bash -s"
     if ($LASTEXITCODE -ne 0) { Stop-Deploy "Podman-Build/Import auf $K8sSshHost fehlgeschlagen." }
@@ -376,7 +543,11 @@ exit $failed
 
 # 3. Prisma-Migrationen vor dem Rollout ausfuehren (nur wenn backend dabei ist)
 $BackendImage = "${ImagePrefix}/schichtplan-backend:${ImageTag}"
-if (-not $SkipMigrate -and ($Services -contains 'backend')) {
+$JobNodeSelector = if ($BuildNodeName) { "`n      nodeSelector:`n        kubernetes.io/hostname: $BuildNodeName" } else { "" }
+if ($UseGitOps) {
+    # Migrationen laufen ueber die Manifeste (Dev: initContainer im Backend, Prod: PreSync-Job).
+    # Scheitern sie, bleiben die bisherigen Pods in Betrieb.
+} elseif (-not $SkipMigrate -and ($Services -contains 'backend')) {
     Step "3. Prisma-Migrationen ausfuehren ($BackendImage)"
     $JobName = "prisma-migrate-$(Get-Date -Format yyyyMMdd-HHmmss)"
     $JobYaml = @"
@@ -391,7 +562,7 @@ spec:
   ttlSecondsAfterFinished: 300
   template:
     spec:
-      restartPolicy: Never
+      restartPolicy: Never$JobNodeSelector
       containers:
         - name: migrate
           image: $BackendImage
@@ -417,28 +588,50 @@ spec:
 }
 
 # 4. Deployments aktualisieren und ausrollen
-Step "4. Deployments in '$Namespace' aktualisieren ($ImageTag)"
-$BuildNodeName = if ($UseLocalBuild -and $K8sSshHost) { (ssh -n $K8sSshHost "hostname" 2>$null).Trim() } else { "" }
-foreach ($svc in $Services) {
-    $img = "${ImagePrefix}/schichtplan-${svc}:${ImageTag}"
-    Write-Host "  -> $svc = $img"
-    Invoke-Kubectl "-n $Namespace set image deployment/$svc $svc=$img" | Out-Null
-    if ($LASTEXITCODE -ne 0) { Stop-Deploy "Image-Update fuer deployment/$svc fehlgeschlagen." }
-    if ($BuildNodeName) {
-        $nsPatch = "{`"spec`":{`"template`":{`"spec`":{`"nodeSelector`":{`"kubernetes.io/hostname`":`"$BuildNodeName`"}}}}}"
-        $nsB64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($nsPatch))
-        Invoke-Kubectl "-n $Namespace patch deployment/$svc --type=strategic -p `"`$(echo $nsB64 | base64 -d)`"" | Out-Null
+if ($UseGitOps) {
+    Step "4. Image-Tag ins GitOps-Repo schreiben ($ImageTag)"
+    Publish-GitOpsTag
+    Remove-GitOpsClone
+    $prev = @($PreviousTags.Values | Where-Object { $_ -ne $ImageTag } | Sort-Object -Unique)
+    if ($prev.Count -eq 1) {
+        $RollbackHint = "Zuruecksetzen: .\deploy-k8s.ps1 -$Environment -Tag $($prev[0]) -Services $($Services -join ',')$(if ($Environment -eq 'prod') { ' -Force' })"
+    } elseif ($prev.Count -gt 1) {
+        $RollbackHint = "Zuruecksetzen: Commit $($GitOpsCommit.Substring(0, 12)) im GitOps-Repo mit git revert rueckgaengig machen"
     }
-    if ($ImageTag -eq 'latest') {
-        Invoke-Kubectl "-n $Namespace rollout restart deployment/$svc" | Out-Null
-    }
-}
 
-Step "5. Warte auf erfolgreichen Rollout"
-foreach ($svc in $Services) {
-    Invoke-Kubectl "-n $Namespace rollout status deployment/$svc --timeout=180s"
-    if ($LASTEXITCODE -ne 0) {
-        Stop-Deploy "Rollout von deployment/$svc fehlgeschlagen. Zuruecksetzen: kubectl -n $Namespace rollout undo deployment/$svc"
+    Step "5. Warte auf Argo CD und Rollout"
+    Wait-GitOpsRollout
+
+    # Der Freigabe-PR der CI fuer denselben Stand ist damit erledigt
+    if ($Environment -eq 'prod' -and $Services.Count -eq $AllServices.Count -and $K8sGitOpsRepo -match 'github\.com[:/](.+?)(\.git)?$' -and (Get-Command gh -ErrorAction SilentlyContinue)) {
+        $infraRepo = $Matches[1]
+        $prJson = gh pr list -R $infraRepo --head promote/schichtplan-prod --state open --json number,title 2>$null
+        $pr = if ($prJson) { @($prJson | ConvertFrom-Json) | Where-Object { $_.title -match [regex]::Escape("($ImageTag)") } | Select-Object -First 1 }
+        if ($pr) { gh pr close $pr.number -R $infraRepo --comment "Bereits manuell ausgerollt mit deploy-k8s.ps1 ($GitOpsCommit)." 2>$null | Out-Null }
+    }
+} else {
+    Step "4. Deployments in '$Namespace' aktualisieren ($ImageTag)"
+    foreach ($svc in $Services) {
+        $img = "${ImagePrefix}/schichtplan-${svc}:${ImageTag}"
+        Write-Host "  -> $svc = $img"
+        Invoke-Kubectl "-n $Namespace set image deployment/$svc $svc=$img" | Out-Null
+        if ($LASTEXITCODE -ne 0) { Stop-Deploy "Image-Update fuer deployment/$svc fehlgeschlagen." }
+        if ($BuildNodeName) {
+            $nsPatch = "{`"spec`":{`"template`":{`"spec`":{`"nodeSelector`":{`"kubernetes.io/hostname`":`"$BuildNodeName`"}}}}}"
+            $nsB64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($nsPatch))
+            Invoke-Kubectl "-n $Namespace patch deployment/$svc --type=strategic -p `"`$(echo $nsB64 | base64 -d)`"" | Out-Null
+        }
+        if ($ImageTag -eq 'latest') {
+            Invoke-Kubectl "-n $Namespace rollout restart deployment/$svc" | Out-Null
+        }
+    }
+
+    Step "5. Warte auf erfolgreichen Rollout"
+    foreach ($svc in $Services) {
+        Invoke-Kubectl "-n $Namespace rollout status deployment/$svc --timeout=180s"
+        if ($LASTEXITCODE -ne 0) {
+            Stop-Deploy "Rollout von deployment/$svc fehlgeschlagen. Zuruecksetzen: kubectl -n $Namespace rollout undo deployment/$svc"
+        }
     }
 }
 
@@ -512,7 +705,7 @@ $fields = @(
     @{ name = "Image-Tag"; value = "``$ImageTag``"; inline = $true }
     @{ name = "Dauer";     value = $durationText; inline = $true }
     @{ name = "Durch";     value = $DeployedBy; inline = $true }
-    @{ name = "Rollback";  value = "``kubectl -n $Namespace rollout undo deployment/backend deployment/web deployment/landing deployment/login deployment/admin deployment/hilfe``"; inline = $false }
+    @{ name = "Rollback";  value = $(if ($UseGitOps) { $RollbackHint } else { "``kubectl -n $Namespace rollout undo deployment/backend deployment/web deployment/landing deployment/login deployment/admin deployment/hilfe``" }); inline = $false }
 )
 if ($Warnings.Count -gt 0) {
     $fields += @{ name = "Warnungen"; value = ($Warnings -join "`n"); inline = $false }
