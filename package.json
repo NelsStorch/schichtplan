@@ -36,10 +36,10 @@
     "i18n:check": "npm run check --workspace=packages/i18n"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.11.3",
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "2.6.10",
     "@playwright/test": "1.65.2",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "allowScripts": {
     "@prisma/client": true,
@@ -50,6 +50,7 @@
   "overrides": {
     "deepmerge-ts": "^8.0.2",
     "effect": "^3.22.5",
+    "mysql2": "^3.27.0",
     "postcss": "^8.5.30",
     "postcss-selector-parser": "^7.1.6"
   }
