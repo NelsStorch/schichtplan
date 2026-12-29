@@ -67,6 +67,7 @@ services:
       SHIFT_REMINDERS_ENABLED: ${SHIFT_REMINDERS_ENABLED:-false}
       ADMIN_ALERT_WEBHOOK_URL: ${ADMIN_ALERT_WEBHOOK_URL:-}
       ADMIN_ALERT_EMAIL: ${ADMIN_ALERT_EMAIL:-}
+      FEEDBACK_EMAIL: ${FEEDBACK_EMAIL:-}
     depends_on:
       db:
         condition: service_healthy

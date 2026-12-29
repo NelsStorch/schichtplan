@@ -67,6 +67,7 @@ services:
       SMTP_FROM: ${SMTP_FROM:-Cevi Schichtplan <admin@cevi-schichtplan.ch>}
       ADMIN_ALERT_WEBHOOK_URL: ${ADMIN_ALERT_WEBHOOK_URL:-}
       ADMIN_ALERT_EMAIL: ${ADMIN_ALERT_EMAIL:-}
+      FEEDBACK_EMAIL: ${FEEDBACK_EMAIL:-}
       # Sprachen zum Testen freischalten (gleicher Wert wie bei den Frontends), z. B. I18N_ENABLED_LOCALES=de,fr,en
       I18N_ENABLED_LOCALES: ${I18N_ENABLED_LOCALES:-}
     ports:

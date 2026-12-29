@@ -21,10 +21,12 @@ const encode = (data: unknown) => Buffer.from(JSON.stringify(data)).toString('ba
 describe.skipIf(!hasTestDb)('Feedback', () => {
   let app: FastifyInstance;
   beforeAll(async () => {
-    process.env.PRIVACY_CONTACT_EMAIL = 'betrieb@example.com';
+    process.env.FEEDBACK_EMAIL = 'betrieb@example.com';
+    process.env.PRIVACY_CONTACT_EMAIL = 'datenschutz@example.com';
     app = await createTestApp();
   });
   afterAll(async () => {
+    delete process.env.FEEDBACK_EMAIL;
     delete process.env.PRIVACY_CONTACT_EMAIL;
     await app?.close();
   });

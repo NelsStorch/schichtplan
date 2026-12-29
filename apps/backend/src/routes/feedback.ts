@@ -73,7 +73,7 @@ const feedbackRoutes: FastifyPluginAsync = async (fastify) => {
       });
 
       // Hinweis an die Betreiber im Hintergrund: Das Feedback ist gespeichert, auch wenn die Mail scheitert
-      const to = process.env.PRIVACY_CONTACT_EMAIL || process.env.ADMIN_ALERT_EMAIL || '';
+      const to = process.env.FEEDBACK_EMAIL || process.env.PRIVACY_CONTACT_EMAIL || process.env.ADMIN_ALERT_EMAIL || '';
       if (to) {
         void (async () => {
           if (await mailLimiter.hit('all')) return;
