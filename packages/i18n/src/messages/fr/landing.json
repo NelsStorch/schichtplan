@@ -222,7 +222,7 @@
   },
   "privacy": {
     "title": "Protection des données",
-    "stand": "19 novembre 2026",
+    "stand": "29 décembre 2026",
     "intro": "La présente déclaration décrit quelles données personnelles nous traitons lors de l’exploitation de {name}, dans quel but et quels sont tes droits. Elle se fonde sur la loi fédérale suisse sur la protection des données (LPD) et sur l’ordonnance sur la protection des données (OPDo).",
     "term": {
       "the": "{org, select, pfadi {le {unit}} jubla {le {unit}} verein {l’{unit}} other {la {unit}}}",
@@ -303,6 +303,10 @@
       "content": {
         "title": "Contenus des organisateurs",
         "text": "Logos, bannières et images que les organisateurs téléversent, ainsi que les textes relatifs {toUnits}, aux événements, aux créneaux et aux modèles. Merci de ne téléverser aucune image sur laquelle des personnes sont reconnaissables sans leur accord."
+      },
+      "feedback": {
+        "title": "Feedback",
+        "text": "Si tu nous écris via la page de feedback, nous enregistrons ton message, le type de feedback, l’endroit indiqué en cas d’erreur, ainsi que le domaine, la langue et la date. L’adresse e-mail pour la réponse est facultative. Nous n’enregistrons le lien avec ton compte que si tu en indiques une et que tu es connecté·e. Seuls les exploitants peuvent lire le feedback."
       },
       "tech": {
         "title": "Données techniques",
@@ -399,6 +403,7 @@
       "i5": "Nous supprimons automatiquement les réponses aux questions d’un événement à l’échéance du délai que le CO fixe pour chaque question : immédiatement après l’événement ou 10, 30, 90 ou 365 jours plus tard (à compter de la fin du dernier créneau). Le délai figure à côté de la question au moment de remplir. Ce n’est que si le CO choisit expressément « Nie löschen » (« ne jamais supprimer ») que les réponses sont conservées jusqu’à la suppression de l’événement ou de ton compte.",
       "i6": "Nous supprimons le journal des inscriptions et désinscriptions et l’historique des messages du CO un an après la fin de l’événement.",
       "i7": "Nous supprimons les journaux des droits {inThe} et dans le portail d’administration après deux ans. L’adresse IP dans le journal du portail d’administration est supprimée dès 90 jours.",
+      "feedback": "Nous supprimons le feedback un an après sa réception. Si tu supprimes ton compte avant, nous retirons immédiatement le lien avec le compte et l’adresse e-mail.",
       "i8": "Les liens de confirmation de l’e-mail et de réinitialisation du mot de passe expirent après peu de temps. Nous supprimons les comptes avec e-mail et mot de passe dont l’adresse n’a pas été confirmée dans les 24 heures.",
       "i9": "Nous conservons les statistiques d’utilisation anonymes pendant deux ans, les valeurs horaires relatives à l’exploitation du serveur pendant 90 jours (ensuite uniquement sous forme de total journalier). Le jour de la dernière utilisation est supprimé avec le compte.",
       "i10": "Nous sauvegardons la base de données chaque nuit et conservons ces sauvegardes 14 jours. Nous la sauvegardons en outre avant chaque mise à jour du logiciel et conservons les dix dernières de ces sauvegardes, mais 40 jours au plus.",
@@ -513,6 +518,32 @@
   "profile": {
     "loadError": "Impossible de charger le profil.",
     "backTo": "Retour à {name}"
+  },
+  "feedback": {
+    "title": "Feedback",
+    "intro": "Quelque chose ne fonctionne pas, il te manque une fonction ou tu as une question ? Écris-nous, même sans compte.",
+    "typeLabel": "De quoi s’agit-il ?",
+    "type": {
+      "BUG": "Erreur",
+      "IDEA": "Idée",
+      "PRAISE": "Compliment",
+      "QUESTION": "Question"
+    },
+    "messageLabel": "Ton message",
+    "locationLabel": "Où est-ce arrivé ?",
+    "locationHint": "Par exemple la page, l’événement ou l’adresse affichée dans le navigateur. Merci de ne pas indiquer de lien personnel contenant un code d’accès.",
+    "emailLabel": "E-mail pour une réponse (facultatif)",
+    "emailHint": "Sans adresse, nous ne pouvons pas te répondre.",
+    "emailHintSignedIn": "Avec une adresse, nous voyons aussi ton compte. Sans adresse, ton feedback est envoyé sans lien avec ton compte.",
+    "privacy": "Seuls les exploitants lisent ton feedback. Nous le supprimons après 12 mois. Plus d’informations dans la <link>déclaration de protection des données</link>.",
+    "submit": "Envoyer le feedback",
+    "sending": "Envoi en cours …",
+    "tooShort": "Merci d’écrire quelques mots.",
+    "error": "Le feedback n’a pas pu être envoyé. Merci de réessayer plus tard.",
+    "sentTitle": "Merci pour ton feedback !",
+    "sentReply": "Si nécessaire, nous te répondrons par e-mail.",
+    "sentAnonymous": "Nous l’avons bien reçu.",
+    "another": "Envoyer un autre feedback"
   },
   "redirect": {
     "login": "Redirection vers la connexion centrale …",

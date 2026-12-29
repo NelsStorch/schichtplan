@@ -20,6 +20,7 @@
 | `users` | Personen: E-Mail, Passwort-Hash, Vor- und Nachname, `nickname`, `birthDate`, `locale` (Sprache), `isGlobalAdmin`. |
 | `user_hitobito_roles` | Rollen einer Person aus der Verbands-DB: nur Rollentyp und Gruppe, bei jedem Login ersetzt. Nur für die Berechtigungs-Diagnose im Admin-Portal (`GET /api/admin/users/:id/access-diagnosis`, nur globale Admins). |
 | `event_questions`, `event_answers` | Dynamische Fragen pro Anlass mit einstellbarer Löschfrist (`retention_days`). |
+| `feedback` | Feedback von der öffentlichen Seite `/feedback` (Art, Text, Status, freiwillige Antwort-Adresse). `user_id` nur bei angemeldeten Personen mit Antwort-Adresse. Lesbar nur für globale Admins, Löschung nach 12 Monaten. |
 | `department_audit_logs`, `admin_audit_logs` | Protokolle für Rechteänderungen und administrative Aktionen. |
 
 Die vollständige Liste steht in `schema.prisma`.

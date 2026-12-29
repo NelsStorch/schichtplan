@@ -3,6 +3,7 @@
  *
  * - Protokoll der Ein- und Austragungen und Nachrichtenverlauf des OK: 1 Jahr nach Ende des Anlasses
  * - Protokolle der Abteilungen und des Admin-Portals: 2 Jahre; die IP-Adresse im Admin-Protokoll nur 90 Tage
+ * - Feedback von /feedback: 1 Jahr nach dem Eingang
  * - Inaktive Konten: nach 24 Monaten ohne Nutzung Hinweis-Mail, 30 Tage später Löschung. Konten ohne
  *   E-Mail-Adresse (z. B. nur Cevi-Name) werden ohne Hinweis gelöscht. Die Eintragungen bleiben im Anlass
  *   als «Gelöschte Person» stehen (services/userErasure.ts). Nie gelöscht werden globale Admins und
@@ -23,6 +24,7 @@ export const SIGNUP_LOG_RETENTION_DAYS = 365;
 export const EVENT_MESSAGE_RETENTION_DAYS = 365;
 export const AUDIT_LOG_RETENTION_DAYS = 730;
 export const AUDIT_IP_RETENTION_DAYS = 90;
+export const FEEDBACK_RETENTION_DAYS = 365;
 export const INACTIVE_ACCOUNT_DAYS = 730;
 export const INACTIVE_WARNING_DAYS = 30;
 /** Seit diesem Tag wird `last_seen_on` geführt (Migration 20261026000000_usage_stats). Davor zählt dieser Tag. */
@@ -36,6 +38,7 @@ export interface RetentionResult {
   messages: number;
   auditLogs: number;
   auditIps: number;
+  feedback: number;
   warned: number;
   deletedAccounts: number;
 }
@@ -61,7 +64,7 @@ function formatDay(date: Date): string {
 }
 
 async function purgeLogs(prisma: PrismaClient, now: Date) {
-  const [signupLogs, messages, deptLogs, adminLogs, auditIps] = await prisma.$transaction([
+  const [signupLogs, messages, deptLogs, adminLogs, auditIps, feedback] = await prisma.$transaction([
     prisma.shiftSignupLog.deleteMany({ where: { event: { endDate: { lt: daysAgo(now, SIGNUP_LOG_RETENTION_DAYS) } } } }),
     prisma.eventMessage.deleteMany({ where: { event: { endDate: { lt: daysAgo(now, EVENT_MESSAGE_RETENTION_DAYS) } } } }),
     prisma.departmentAuditLog.deleteMany({ where: { createdAt: { lt: daysAgo(now, AUDIT_LOG_RETENTION_DAYS) } } }),
@@ -70,12 +73,14 @@ async function purgeLogs(prisma: PrismaClient, now: Date) {
       where: { ip: { not: null }, createdAt: { lt: daysAgo(now, AUDIT_IP_RETENTION_DAYS) } },
       data: { ip: null },
     }),
+    prisma.feedback.deleteMany({ where: { createdAt: { lt: daysAgo(now, FEEDBACK_RETENTION_DAYS) } } }),
   ]);
   return {
     signupLogs: signupLogs.count,
     messages: messages.count,
     auditLogs: deptLogs.count + adminLogs.count,
     auditIps: auditIps.count,
+    feedback: feedback.count,
   };
 }
 

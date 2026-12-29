@@ -77,6 +77,7 @@ const privacyRoutes: FastifyPluginAsync = async (fastify) => {
           },
           deregistrations: { select: { reason: true, createdAt: true, event: { select: { title: true } } } },
           pushSubscriptions: { select: { createdAt: true, origin: true } },
+          feedback: { select: { type: true, message: true, location: true, email: true, createdAt: true } },
         },
       });
       if (!user) return reply.fail(404, 'generic.personNotFound');

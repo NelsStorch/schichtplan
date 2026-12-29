@@ -147,6 +147,34 @@ export const LANDING_PAGES: Record<string, (org: Org, locale?: Locale) => OgSubp
         };
     }
   },
+  feedback: (org: Org, locale?: Locale) => {
+    switch (locale) {
+      case 'fr':
+        return {
+          title: 'Feedback',
+          description: `Signaler une erreur, proposer une idée ou poser une question sur ${org.name}.`,
+          subtitle: 'Erreur, idée, compliment ou question.',
+        };
+      case 'it':
+        return {
+          title: 'Feedback',
+          description: `Segnalare un errore, proporre un'idea o fare una domanda su ${org.name}.`,
+          subtitle: 'Errore, idea, complimento o domanda.',
+        };
+      case 'en':
+        return {
+          title: 'Feedback',
+          description: `Report a bug, suggest an idea or ask a question about ${org.name}.`,
+          subtitle: 'Bug, idea, praise or question.',
+        };
+      default:
+        return {
+          title: 'Feedback',
+          description: `Fehler melden, Idee vorschlagen oder eine Frage zum ${org.name} stellen.`,
+          subtitle: 'Fehler, Idee, Lob oder Frage.',
+        };
+    }
+  },
   blog: (org: Org, locale?: Locale) => {
     switch (locale) {
       case 'fr':

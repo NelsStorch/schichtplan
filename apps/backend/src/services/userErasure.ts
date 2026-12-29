@@ -46,6 +46,12 @@ export async function anonymizeUserTraces(tx: Tx, userIds: string[]): Promise<vo
     data: { targetUserId: null, targetLabel: DELETED_PERSON_LABEL, details: Prisma.DbNull },
   });
 
+  // Feedback: Der Text bleibt für die Bearbeitung, Konto und Antwort-Adresse nicht
+  await tx.feedback.updateMany({
+    where: { userId: { in: userIds } },
+    data: { userId: null, email: null },
+  });
+
   // Protokoll des Admin-Portals: Die Aktion bleibt, die Person nicht
   await tx.adminAuditLog.updateMany({
     where: { adminId: { in: userIds } },

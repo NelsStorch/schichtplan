@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import {
+  FEEDBACK_LOCATION_MAX,
+  FEEDBACK_MESSAGE_MAX,
   ATTENDANCE_MODE_KEYS,
   ATTENDANCE_STATUS_KEYS,
   DEFAULT_QUESTION_RETENTION_DAYS,
@@ -897,3 +899,16 @@ export const SurvivalTipInputSchema = z.object({
   isActive: z.boolean().default(true),
 });
 export type SurvivalTipInput = z.infer<typeof SurvivalTipInputSchema>;
+
+const blankToNull = (value: unknown) => (typeof value === 'string' && value.trim() === '' ? null : value);
+
+/** Feedback von der öffentlichen Seite /feedback */
+export const FeedbackInputSchema = z.object({
+  type: z.enum(['BUG', 'IDEA', 'PRAISE', 'QUESTION']),
+  message: z.string().trim().min(3).max(FEEDBACK_MESSAGE_MAX),
+  location: z.preprocess(blankToNull, z.string().trim().max(FEEDBACK_LOCATION_MAX).nullable().default(null)),
+  email: z.preprocess(blankToNull, z.string().trim().max(254).pipe(z.email()).nullable().default(null)),
+  /** Unsichtbares Feld gegen Bots: Menschen lassen es leer */
+  website: z.string().max(500).default(''),
+});
+export const FeedbackStatusSchema = z.enum(['NEW', 'IN_PROGRESS', 'DONE']);

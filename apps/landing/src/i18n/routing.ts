@@ -50,6 +50,7 @@ export const routing = defineRouting({
       it: '/profilo',
       en: '/profile',
     },
+    '/feedback': '/feedback',
     '/blog': '/blog',
     '/blog/[slug]': '/blog/[slug]',
     '/login': '/login',

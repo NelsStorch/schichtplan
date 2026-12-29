@@ -10,6 +10,7 @@ import {
   LifeBuoy,
   LogIn,
   LogOut,
+  MessageSquare,
   Settings,
   Smartphone,
   Ticket,
@@ -276,6 +277,7 @@ function AccountSheet({ open, onClose }: { open: boolean; onClose: () => void })
   const [stats, setStats] = useState<MyHoursSummaryDto | null>(null);
   const [standalone, setStandalone] = useState(false);
   const [profileHref, setProfileHref] = useState(() => getLandingUrl('/profil'));
+  const feedbackHref = getLandingUrl('/feedback');
 
   useEffect(() => {
     if (!open) return;
@@ -342,6 +344,12 @@ function AccountSheet({ open, onClose }: { open: boolean; onClose: () => void })
           <a href={profileHref} className={buttonClasses({ variant: 'secondary', className: 'justify-start' })}>
             <Settings className="size-4 text-accent" />
             <span>{tShell('profileAndSettings')}</span>
+            {standalone && <span className="ml-auto text-xs font-medium text-fg-subtle">{tShell('opensInBrowser')}</span>}
+            <ArrowUpRight className={cn('size-4 text-fg-subtle', !standalone && 'ml-auto')} />
+          </a>
+          <a href={feedbackHref} className={buttonClasses({ variant: 'secondary', className: 'justify-start' })}>
+            <MessageSquare className="size-4 text-accent" />
+            <span>{tShell('feedbackBtn')}</span>
             {standalone && <span className="ml-auto text-xs font-medium text-fg-subtle">{tShell('opensInBrowser')}</span>}
             <ArrowUpRight className={cn('size-4 text-fg-subtle', !standalone && 'ml-auto')} />
           </a>

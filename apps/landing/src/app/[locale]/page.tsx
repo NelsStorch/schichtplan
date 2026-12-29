@@ -554,6 +554,9 @@ export default async function LandingPage({
               <a href={helpUrl('/', host, locale)} className="hover:text-fg transition">
                 {tFooter('help')}
               </a>
+              <Link href="/feedback" className="hover:text-fg transition">
+                {tFooter('feedback')}
+              </Link>
               <a href={statusUrl('/', host)} className="hover:text-fg transition">
                 {tFooter('status')}
               </a>

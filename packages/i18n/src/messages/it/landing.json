@@ -222,7 +222,7 @@
   },
   "privacy": {
     "title": "Protezione dei dati",
-    "stand": "19 novembre 2026",
+    "stand": "29 dicembre 2026",
     "intro": "La presente informativa descrive quali dati personali trattiamo nella gestione di {name}, per quale scopo lo facciamo e quali diritti hai. Si basa sulla legge federale svizzera sulla protezione dei dati (LPD) e sull’ordinanza sulla protezione dei dati (OPDa).",
     "term": {
       "the": "{org, select, jubla {il {unit}} verein {l’{unit}} other {la {unit}}}",
@@ -303,6 +303,10 @@
       "content": {
         "title": "Contenuti degli organizzatori",
         "text": "Loghi, banner e immagini caricati dagli organizzatori, nonché i testi relativi {toUnits}, agli eventi, ai turni e ai modelli. Ti preghiamo di non caricare immagini in cui sono riconoscibili persone senza il loro consenso."
+      },
+      "feedback": {
+        "title": "Feedback",
+        "text": "Se ci scrivi tramite la pagina del feedback, salviamo il tuo messaggio, il tipo di feedback, in caso di errore l’indicazione di dove è successo, nonché dominio, lingua e data. L’indirizzo e-mail per la risposta è facoltativo. Salviamo anche il riferimento al tuo account solo se ne indichi uno e hai effettuato l’accesso. Solo i gestori possono leggere il feedback."
       },
       "tech": {
         "title": "Dati tecnici",
@@ -399,6 +403,7 @@
       "i5": "Eliminiamo automaticamente le risposte alle domande di un evento allo scadere del termine che il CO stabilisce per ogni domanda: subito dopo l’evento oppure 10, 30, 90 o 365 giorni dopo (a partire dalla fine dell’ultimo turno). Il termine è indicato accanto alla domanda al momento della compilazione. Solo se il CO sceglie espressamente «Nie löschen» («non eliminare mai») le risposte restano fino all’eliminazione dell’evento o del tuo account.",
       "i6": "Eliminiamo il registro delle iscrizioni e cancellazioni e la cronologia dei messaggi del CO un anno dopo la fine dell’evento.",
       "i7": "Eliminiamo i registri dei diritti {inThe} e nel portale di amministrazione dopo due anni. L’indirizzo IP nel registro del portale di amministrazione lo rimuoviamo già dopo 90 giorni.",
+      "feedback": "Eliminiamo il feedback un anno dopo la ricezione. Se elimini prima il tuo account, rimuoviamo subito il riferimento all’account e l’indirizzo e-mail.",
       "i8": "I link per confermare l’e-mail e per reimpostare la password scadono dopo breve tempo. Eliminiamo gli account con e-mail e password il cui indirizzo non è stato confermato entro 24 ore.",
       "i9": "Conserviamo la statistica d’uso anonima per due anni, i valori orari relativi alla gestione del server per 90 giorni (poi solo come totale giornaliero). Il giorno dell’ultimo utilizzo viene eliminato insieme all’account.",
       "i10": "Eseguiamo il backup del database ogni notte e conserviamo questi backup per 14 giorni. Inoltre lo salviamo prima di ogni aggiornamento del software e ne conserviamo gli ultimi dieci, ma al massimo per 40 giorni.",
@@ -513,6 +518,32 @@
   "profile": {
     "loadError": "Impossibile caricare il profilo.",
     "backTo": "Torna a {name}"
+  },
+  "feedback": {
+    "title": "Feedback",
+    "intro": "Qualcosa non funziona, ti manca una funzione o hai una domanda? Scrivici, anche senza account.",
+    "typeLabel": "Di cosa si tratta?",
+    "type": {
+      "BUG": "Errore",
+      "IDEA": "Idea",
+      "PRAISE": "Complimento",
+      "QUESTION": "Domanda"
+    },
+    "messageLabel": "Il tuo messaggio",
+    "locationLabel": "Dove è successo?",
+    "locationHint": "Per esempio la pagina, l’evento o l’indirizzo nel browser. Non indicare link personali con codice d’accesso.",
+    "emailLabel": "E-mail per una risposta (facoltativa)",
+    "emailHint": "Senza indirizzo non possiamo risponderti.",
+    "emailHintSignedIn": "Con l’indirizzo vediamo anche il tuo account. Senza indirizzo il feedback viene inviato senza riferimento al tuo account.",
+    "privacy": "Solo i gestori leggono il tuo feedback. Lo eliminiamo dopo 12 mesi. Maggiori informazioni nell’<link>informativa sulla protezione dei dati</link>.",
+    "submit": "Invia feedback",
+    "sending": "Invio in corso …",
+    "tooShort": "Scrivi qualche parola.",
+    "error": "Non è stato possibile inviare il feedback. Riprova più tardi.",
+    "sentTitle": "Grazie per il tuo feedback!",
+    "sentReply": "Se necessario ti risponderemo via e-mail.",
+    "sentAnonymous": "Lo abbiamo ricevuto.",
+    "another": "Invia un altro feedback"
   },
   "redirect": {
     "login": "Reindirizzamento all’accesso centrale …",

@@ -10,6 +10,7 @@ import {
   KeyRound,
   LayoutDashboard,
   LogOut,
+  MessageSquare,
   ShieldAlert,
   Sparkles,
   Users,
@@ -56,6 +57,7 @@ import { DashboardPanel, type AdminTab } from './DashboardPanel';
 import { DepartmentDialog } from './DepartmentDialog';
 import { DepartmentsPanel } from './DepartmentsPanel';
 import { EventsPanel } from './EventsPanel';
+import { FeedbackPanel } from './FeedbackPanel';
 import { StatsPanel } from './StatsPanel';
 import { SurvivalTipsPanel } from './SurvivalTipsPanel';
 import { UserDialog } from './UserDialog';
@@ -368,6 +370,12 @@ const TABS: { id: AdminTab; label: string; icon: React.ReactNode; intro: string 
     icon: <Sparkles aria-hidden />,
     intro: 'Überlebensweisheiten der 404-Seite: eigene Texte für einen, mehrere oder alle Verbände.',
   },
+  {
+    id: 'feedback',
+    label: 'Feedback',
+    icon: <MessageSquare aria-hidden />,
+    intro: 'Fehler, Ideen, Lob und Fragen von der Feedback-Seite. Einträge werden nach 12 Monaten gelöscht.',
+  },
 ];
 
 /** Bereiche mit Verbandsfilter (Statistik und Protokoll gelten immer für alle) */
@@ -670,6 +678,7 @@ function AdminHome({
         />
       )}
       {tab === 'weisheiten' && <SurvivalTipsPanel />}
+      {tab === 'feedback' && <FeedbackPanel onOpenUserById={handleOpenUserById} />}
       {tab === 'personen' && (
         <UsersPanel
           key={usersReload}

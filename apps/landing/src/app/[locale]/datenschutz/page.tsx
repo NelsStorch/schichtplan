@@ -242,6 +242,9 @@ export default async function DatenschutzPage({
         <h3 className="pt-2 font-semibold text-fg">{t("s3.content.title")}</h3>
         <p>{t("s3.content.text", p)}</p>
 
+        <h3 className="pt-2 font-semibold text-fg">{t("s3.feedback.title")}</h3>
+        <p>{t("s3.feedback.text")}</p>
+
         <h3 className="pt-2 font-semibold text-fg">{t("s3.tech.title")}</h3>
         <p>{t("s3.tech.p1", p)}</p>
         <p>{t("s3.tech.p2")}</p>
@@ -344,6 +347,7 @@ export default async function DatenschutzPage({
           <li>{t("s8.i5")}</li>
           <li>{t("s8.i6")}</li>
           <li>{t("s8.i7", p)}</li>
+          <li>{t("s8.feedback")}</li>
           <li>{t("s8.i8")}</li>
           <li>{t("s8.i9")}</li>
           <li>{t("s8.i10")}</li>

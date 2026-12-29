@@ -222,7 +222,7 @@
   },
   "privacy": {
     "title": "Datenschutzerklärung",
-    "stand": "19. November 2026",
+    "stand": "29. Dezember 2026",
     "intro": "Diese Erklärung beschreibt, welche Personendaten wir beim Betrieb des {name}s bearbeiten, wozu wir das tun und welche Rechte du hast. Sie richtet sich nach dem Schweizer Bundesgesetz über den Datenschutz (DSG) und der Datenschutzverordnung (DSV).",
     "term": {
       "the": "{org, select, verein {der Verein} other {die {unit}}}",
@@ -303,6 +303,10 @@
       "content": {
         "title": "Inhalte von Planenden",
         "text": "Logos, Banner und Bilder, die Planende hochladen, sowie Texte {toUnits}, Anlässen, Schichten und Vorlagen. Lade bitte keine Bilder hoch, auf denen Personen ohne deren Einverständnis erkennbar sind."
+      },
+      "feedback": {
+        "title": "Feedback",
+        "text": "Wenn du uns über die Feedback-Seite schreibst, speichern wir deine Nachricht, die Art des Feedbacks, bei Fehlern die Angabe, wo es passiert ist, sowie Domain, Sprache und Zeitpunkt. Eine E-Mail-Adresse für die Antwort ist freiwillig. Nur wenn du eine angibst und angemeldet bist, speichern wir auch den Bezug zu deinem Konto. Lesen können das Feedback nur die Betreiber."
       },
       "tech": {
         "title": "Technische Daten",
@@ -399,6 +403,7 @@
       "i5": "Antworten auf die Fragen eines Anlasses löschen wir automatisch nach der Frist, die das OK pro Frage festlegt: direkt nach dem Anlass oder 10, 30, 90 bzw. 365 Tage danach (gezählt ab dem Ende der letzten Schicht). Die Frist steht beim Ausfüllen neben der Frage. Nur wenn das OK ausdrücklich «Nie löschen» wählt, bleiben die Antworten bis zur Löschung des Anlasses oder deines Kontos bestehen.",
       "i6": "Das Protokoll der Ein- und Austragungen und den Nachrichtenverlauf des OK löschen wir ein Jahr nach dem Ende des Anlasses.",
       "i7": "Die Protokolle der Rechte {inThe} und im Admin-Portal löschen wir nach zwei Jahren. Die IP-Adresse im Protokoll des Admin-Portals entfernen wir schon nach 90 Tagen.",
+      "feedback": "Feedback löschen wir ein Jahr nach dem Eingang. Löschst du vorher dein Konto, entfernen wir den Bezug zum Konto und die E-Mail-Adresse sofort.",
       "i8": "Links zum Bestätigen der E-Mail und zum Zurücksetzen des Passworts verfallen nach kurzer Zeit. Konten mit E-Mail und Passwort, deren Adresse nicht innert 24 Stunden bestätigt wurde, löschen wir.",
       "i9": "Die anonyme Nutzungsstatistik bewahren wir zwei Jahre auf, die Stundenwerte zum Betrieb des Servers 90 Tage (danach nur noch als Tagessumme). Der Tag der letzten Nutzung wird mit dem Konto gelöscht.",
       "i10": "Wir sichern die Datenbank jede Nacht und bewahren diese Sicherungen 14 Tage auf. Zusätzlich sichern wir sie vor jeder Aktualisierung der Software und behalten davon die letzten zehn, höchstens aber 40 Tage.",
@@ -513,6 +518,32 @@
   "profile": {
     "loadError": "Profil konnte nicht geladen werden.",
     "backTo": "Zurück zu {name}"
+  },
+  "feedback": {
+    "title": "Feedback",
+    "intro": "Etwas funktioniert nicht, dir fehlt etwas oder du hast eine Frage? Schreib uns, auch ohne Konto.",
+    "typeLabel": "Worum geht es?",
+    "type": {
+      "BUG": "Fehler",
+      "IDEA": "Idee",
+      "PRAISE": "Lob",
+      "QUESTION": "Frage"
+    },
+    "messageLabel": "Deine Nachricht",
+    "locationLabel": "Wo ist es passiert?",
+    "locationHint": "Zum Beispiel die Seite, der Anlass oder die Adresse aus dem Browser. Bitte keine persönlichen Links mit Zugangscode.",
+    "emailLabel": "E-Mail für eine Antwort (freiwillig)",
+    "emailHint": "Ohne Adresse können wir dir nicht antworten.",
+    "emailHintSignedIn": "Mit Adresse sehen wir auch dein Konto. Ohne Adresse senden wir dein Feedback ohne Bezug zu deinem Konto.",
+    "privacy": "Nur die Betreiber lesen dein Feedback. Wir löschen es nach 12 Monaten. Mehr in der <link>Datenschutzerklärung</link>.",
+    "submit": "Feedback senden",
+    "sending": "Wird gesendet …",
+    "tooShort": "Bitte schreib ein paar Worte.",
+    "error": "Das Feedback konnte nicht gesendet werden. Bitte versuche es später nochmals.",
+    "sentTitle": "Danke für dein Feedback!",
+    "sentReply": "Falls nötig, melden wir uns per E-Mail bei dir.",
+    "sentAnonymous": "Es ist bei uns angekommen.",
+    "another": "Weiteres Feedback geben"
   },
   "redirect": {
     "login": "Weiterleitung zum zentralen Login …",

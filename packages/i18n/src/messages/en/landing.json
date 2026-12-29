@@ -222,7 +222,7 @@
   },
   "privacy": {
     "title": "Privacy Policy",
-    "stand": "19 November 2026",
+    "stand": "29 December 2026",
     "intro": "This policy describes which personal data we process in operating {name}, why we do so and what rights you have. It is based on the Swiss Federal Act on Data Protection (FADP) and the Data Protection Ordinance (DPO).",
     "term": {
       "the": "{org, select, other {the {unit}}}",
@@ -303,6 +303,10 @@
       "content": {
         "title": "Content from organisers",
         "text": "Logos, banners and images uploaded by organisers, as well as texts {toUnits}, events, shifts and templates. Please do not upload images in which people can be recognised without their consent."
+      },
+      "feedback": {
+        "title": "Feedback",
+        "text": "If you write to us via the feedback page, we store your message, the type of feedback, for bugs where it happened, as well as the domain, language and time. An email address for the reply is optional. Only if you provide one and are signed in do we also store the link to your account. Only the operators can read the feedback."
       },
       "tech": {
         "title": "Technical data",
@@ -399,6 +403,7 @@
       "i5": "We automatically delete answers to an event’s questions after the period that the OC sets for each question: directly after the event or 10, 30, 90 or 365 days later (counted from the end of the last shift). The period is shown next to the question when you fill it in. Only if the OC expressly chooses “Nie löschen” (“never delete”) do the answers remain until the event or your account is deleted.",
       "i6": "We delete the log of sign-ups and withdrawals and the OC’s message history one year after the end of the event.",
       "i7": "We delete the logs of rights {inThe} and in the admin portal after two years. We remove the IP address in the admin portal log after just 90 days.",
+      "feedback": "We delete feedback one year after receiving it. If you delete your account before then, we remove the link to the account and the email address immediately.",
       "i8": "Links for confirming the email and for resetting the password expire after a short time. We delete accounts with email and password whose address was not confirmed within 24 hours.",
       "i9": "We keep the anonymous usage statistics for two years and the hourly values for operating the server for 90 days (after that only as a daily total). The day of last use is deleted together with the account.",
       "i10": "We back up the database every night and keep these backups for 14 days. We also back it up before every software update and keep the last ten of these, but for 40 days at most.",
@@ -513,6 +518,32 @@
   "profile": {
     "loadError": "Could not load profile.",
     "backTo": "Back to {name}"
+  },
+  "feedback": {
+    "title": "Feedback",
+    "intro": "Something not working, missing a feature or got a question? Write to us, even without an account.",
+    "typeLabel": "What is it about?",
+    "type": {
+      "BUG": "Bug",
+      "IDEA": "Idea",
+      "PRAISE": "Praise",
+      "QUESTION": "Question"
+    },
+    "messageLabel": "Your message",
+    "locationLabel": "Where did it happen?",
+    "locationHint": "For example the page, the event or the address in your browser. Please leave out personal links that contain an access code.",
+    "emailLabel": "Email for a reply (optional)",
+    "emailHint": "Without an address we cannot reply to you.",
+    "emailHintSignedIn": "With an address we also see your account. Without one, your feedback is sent with no link to your account.",
+    "privacy": "Only the operators read your feedback. We delete it after 12 months. More in the <link>privacy policy</link>.",
+    "submit": "Send feedback",
+    "sending": "Sending …",
+    "tooShort": "Please write a few words.",
+    "error": "Your feedback could not be sent. Please try again later.",
+    "sentTitle": "Thanks for your feedback!",
+    "sentReply": "If needed, we will reply by email.",
+    "sentAnonymous": "We have received it.",
+    "another": "Send more feedback"
   },
   "redirect": {
     "login": "Redirecting to the central login …",

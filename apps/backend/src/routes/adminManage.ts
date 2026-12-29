@@ -7,6 +7,7 @@ import adminOverviewRoutes from './adminManage/overview.js';
 import adminDepartmentRoutes from './adminManage/departments.js';
 import adminEventRoutes from './adminManage/events.js';
 import adminPeopleRoutes from './adminManage/people.js';
+import adminFeedbackRoutes from './adminManage/feedback.js';
 import adminSurvivalTipRoutes from './adminManage/survivalTips.js';
 
 const adminManageRoutes: FastifyPluginAsync = async (fastify) => {
@@ -20,6 +21,7 @@ const adminManageRoutes: FastifyPluginAsync = async (fastify) => {
   await fastify.register(adminEventRoutes);
   await fastify.register(adminPeopleRoutes);
   await fastify.register(adminSurvivalTipRoutes);
+  await fastify.register(adminFeedbackRoutes);
 };
 
 export default adminManageRoutes;

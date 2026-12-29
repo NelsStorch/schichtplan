@@ -14,6 +14,7 @@
   "dateTimeAt": "{date} um {time} Uhr",
   "footer": {
     "help": "Hilfe",
+    "feedback": "Feedback",
     "loginHelp": "Hilfe zum Anmelden",
     "status": "Status",
     "privacy": "Datenschutz",

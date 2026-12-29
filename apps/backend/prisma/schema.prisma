@@ -268,6 +268,7 @@ model User {
   pushSubscriptions       PushSubscription[]
   cateringTokens          CateringToken[]
   inviteRedemptions       DepartmentInviteRedemption[]
+  feedback                Feedback[]
 
   @@unique([provider, providerId])
   @@index([lastSeenOn])
@@ -1010,4 +1011,41 @@ model SurvivalTip {
 
   @@index([isActive])
   @@map("survival_tips")
+}
+
+enum FeedbackType {
+  BUG
+  IDEA
+  PRAISE
+  QUESTION
+}
+
+enum FeedbackStatus {
+  NEW
+  IN_PROGRESS
+  DONE
+}
+
+/// Feedback von der öffentlichen Seite /feedback. Nur globale Admins lesen es, nach 12 Monaten wird es
+/// gelöscht (services/dataRetention.ts). user_id nur, wenn die Person eine Antwort-Adresse angegeben hat.
+model Feedback {
+  id           String           @id @default(uuid())
+  type         FeedbackType
+  status       FeedbackStatus   @default(NEW)
+  message      String
+  /// Nur bei Fehlern: Wo ist es passiert?
+  location     String?
+  /// Adresse für die Antwort (freiwillig, nicht geprüft)
+  email        String?
+  userId       String?          @map("user_id")
+  organization OrganizationType
+  locale       Locale
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @updatedAt @map("updated_at")
+  user         User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@index([userId])
+  @@map("feedback")
 }

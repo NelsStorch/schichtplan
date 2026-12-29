@@ -5,6 +5,7 @@ import type {
   CateringTokenStatus,
   DepartmentPermission,
   EventCapability,
+  FeedbackType,
   EventAccessType,
   EventQuestionScope,
   EventQuestionType,
@@ -1359,4 +1360,29 @@ export interface SurvivalTipDto {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+}
+
+export type FeedbackStatus = 'NEW' | 'IN_PROGRESS' | 'DONE';
+
+/** Feedback von /feedback, wie es das Admin-Portal zeigt */
+export interface AdminFeedbackDto {
+  id: string;
+  type: FeedbackType;
+  status: FeedbackStatus;
+  message: string;
+  location: string | null;
+  /** Adresse für die Antwort (freiwillig, nicht geprüft) */
+  email: string | null;
+  user: { id: string; name: string } | null;
+  organization: OrganizationType;
+  locale: AppLocale;
+  createdAt: string;
+}
+
+export interface AdminFeedbackListDto {
+  items: AdminFeedbackDto[];
+  counts: Record<FeedbackStatus, number>;
+  total: number;
+  page: number;
+  pageSize: number;
 }

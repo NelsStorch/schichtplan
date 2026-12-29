@@ -55,6 +55,8 @@ const actionLabels: Record<string, string> = {
   SURVIVAL_TIP_CREATE: '404-Weisheit angelegt',
   SURVIVAL_TIP_UPDATE: '404-Weisheit geändert',
   SURVIVAL_TIP_DELETE: '404-Weisheit gelöscht',
+  FEEDBACK_UPDATE: 'Feedback bearbeitet',
+  FEEDBACK_DELETE: 'Feedback gelöscht',
 };
 
 function ActionIcon({ action }: { action: string }) {

@@ -612,3 +612,9 @@ export function localeFromDb(value: string | null | undefined): AppLocale | null
   const lower = value?.toLowerCase();
   return (SUPPORTED_LOCALES as readonly string[]).includes(lower ?? '') ? (lower as AppLocale) : null;
 }
+
+/** Arten von Feedback (/feedback) mit deutscher Bezeichnung für Admin-Portal und Hinweis-Mail */
+export const FEEDBACK_TYPES = { BUG: 'Fehler', IDEA: 'Idee', PRAISE: 'Lob', QUESTION: 'Frage' } as const;
+export type FeedbackType = keyof typeof FEEDBACK_TYPES;
+export const FEEDBACK_MESSAGE_MAX = 4000;
+export const FEEDBACK_LOCATION_MAX = 200;

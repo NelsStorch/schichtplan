@@ -98,6 +98,7 @@ async function mergeOne(tx: Tx, sourceId: string, targetId: string) {
     await tx.shiftSignup.deleteMany({ where: { id: { in: duplicateSignups } } });
   }
   await tx.shiftSignup.updateMany({ where: { userId: sourceId }, data: { userId: targetId } });
+  await tx.feedback.updateMany({ where: { userId: sourceId }, data: { userId: targetId } });
 
   // Tabellen mit Eindeutigkeit pro Person: nur übernehmen, was beim Ziel noch fehlt
   const moveUnique = async <K extends string>(
