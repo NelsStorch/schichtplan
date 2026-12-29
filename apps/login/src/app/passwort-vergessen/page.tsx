@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useEffect, useState, type FormEvent } from 'react';
+import { Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { KeyRound, Mail } from 'lucide-react';
@@ -16,15 +16,20 @@ function ForgotPassword() {
   const org = useOrganization();
   const inviteToken = searchParams.get('invite')?.trim() || '';
   const [returnTo, setReturnTo] = useState<string | null>(null);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(searchParams.get('email') ?? '');
+  const emailRef = useRef<HTMLInputElement>(null);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setReturnTo(cleanReturnTo(searchParams.get('return_to')));
-    setEmail(searchParams.get('email') ?? '');
   }, [searchParams]);
+
+  // Was vor dem Laden des Skripts getippt oder vom Browser ausgefüllt wurde, übernehmen statt verwerfen
+  useEffect(() => {
+    if (emailRef.current?.value) setEmail(emailRef.current.value);
+  }, []);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -83,6 +88,7 @@ function ForgotPassword() {
             {error && <Callout tone="danger">{error}</Callout>}
             <Field label={t('email')} required>
               <Input
+                ref={emailRef}
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
