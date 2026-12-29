@@ -1,9 +1,10 @@
 # Automatische Zuweisung von Bereichs-Labels anhand geänderter Pfade
-# (pull_request_target: bewusst ohne Checkout des PR-Codes, es werden nur die Pfade gelesen)
+# (pull_request statt pull_request_target: Letzteres sperrt GitHub auf öffentlichen Repos
+# standardmässig. Ohne Checkout, es werden nur die Pfade gelesen.)
 name: Pull Request Labeler
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
 
 permissions:
@@ -12,6 +13,8 @@ permissions:
 
 jobs:
   label:
+    # PRs aus Forks erhalten nur ein Lese-Token und können keine Labels setzen
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7
