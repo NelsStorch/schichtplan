@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { ORGANIZATION_DOMAINS, getOrganization } from '@schichtplan/shared';
 import {
   buildIcsFeed,
+  findUserByCalendarToken,
   getOrCreateCalendarToken,
   getUserCalendarShifts,
   resetCalendarToken,
@@ -48,16 +49,7 @@ const calendarRoutes: FastifyPluginAsync = async (fastify) => {
       return reply.fail(404, 'calendar.invalidToken');
     }
 
-    const user = await fastify.prisma.user.findUnique({
-      where: { calendarToken: token },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        nickname: true,
-        locale: true,
-      },
-    });
+    const user = await findUserByCalendarToken(fastify.prisma, token);
 
     if (!user) {
       return reply.fail(404, 'calendar.notFound');

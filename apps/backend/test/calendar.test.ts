@@ -1,5 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { encryptLegacyCalendarTokens, hashCalendarToken } from '../src/services/calendarFeed.js';
+import { mergeUserInto } from '../src/services/mergeProfiles.js';
 import {
   authCookie,
   createDepartment,
@@ -48,6 +50,54 @@ describe.skipIf(!hasTestDb)('Calendar Webcal Feed', () => {
       cookie: authCookie(app, user),
     });
     expect(res2.json().token).toBe(data.token);
+  });
+
+  it('speichert den Token nur als Hash und verschlüsselt', async () => {
+    const user = await createUser(app, { firstName: 'Robin' });
+    const res = await inject(app, { method: 'GET', url: '/api/calendar/token', cookie: authCookie(app, user) });
+    const { token } = res.json();
+
+    const stored = await app.prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(stored.calendarToken).toBeNull();
+    expect(stored.calendarTokenHash).toBe(hashCalendarToken(token));
+    expect(stored.calendarTokenEnc).toMatch(/^v1\./);
+    expect(JSON.stringify(stored)).not.toContain(token);
+
+    // Der Hash aus der DB ist kein gültiger Link
+    const feed = await inject(app, { method: 'GET', url: `/api/calendar/${stored.calendarTokenHash}.ics` });
+    expect(feed.statusCode).toBe(404);
+  });
+
+  it('stellt Klartext-Tokens um, Link und Abo bleiben gleich', async () => {
+    const user = await createUser(app, { firstName: 'Robin' });
+    const token = 'ab'.repeat(24);
+    await app.prisma.user.update({ where: { id: user.id }, data: { calendarToken: token } });
+
+    const expectWorking = async () => {
+      const feed = await inject(app, { method: 'GET', url: `/api/calendar/${token}.ics` });
+      expect(feed.statusCode).toBe(200);
+      const shown = await inject(app, { method: 'GET', url: '/api/calendar/token', cookie: authCookie(app, user) });
+      expect(shown.json().token).toBe(token);
+    };
+    await expectWorking();
+    expect(await encryptLegacyCalendarTokens(app.prisma)).toBe(1);
+    expect((await app.prisma.user.findUniqueOrThrow({ where: { id: user.id } })).calendarToken).toBeNull();
+    await expectWorking();
+    expect(await encryptLegacyCalendarTokens(app.prisma)).toBe(0);
+  });
+
+  it('übernimmt das Abo beim Zusammenführen zweier Konten', async () => {
+    const source = await createUser(app, { firstName: 'Alt' });
+    const target = await createUser(app, { firstName: 'Neu' });
+    const res = await inject(app, { method: 'GET', url: '/api/calendar/token', cookie: authCookie(app, source) });
+    const { token } = res.json();
+
+    await mergeUserInto(app.prisma, source.id, target.id);
+
+    const feed = await inject(app, { method: 'GET', url: `/api/calendar/${token}.ics` });
+    expect(feed.statusCode).toBe(200);
+    const shown = await inject(app, { method: 'GET', url: '/api/calendar/token', cookie: authCookie(app, target) });
+    expect(shown.json().token).toBe(token);
   });
 
   it('kann Kalender-Token zurücksetzen', async () => {

@@ -9,6 +9,7 @@ import { STATS_MAINTENANCE_INTERVAL_MS, runStatsMaintenance } from './services/s
 import { trackUsage } from './services/usageStats.js';
 import { JOB_TICK_MS, runExclusive } from './services/jobLock.js';
 import { UNVERIFIED_CLEANUP_INTERVAL_MS, deleteExpiredUnverifiedAccounts } from './services/unverifiedAccounts.js';
+import { encryptLegacyCalendarTokens } from './services/calendarFeed.js';
 import { purgeDisallowedPushSubscriptions } from './services/webPush.js';
 import { DATA_RETENTION_INTERVAL_MS, runDataRetention } from './services/dataRetention.js';
 import { SHARED_STATE_CLEANUP_INTERVAL_MS, cleanupSharedState } from './services/sharedStateCleanup.js';
@@ -18,6 +19,12 @@ const HOST = process.env.HOST || '0.0.0.0';
 
 /** Push-Abos mit unerlaubten Adressen: Altlast, einmal pro Tag im ganzen Cluster prüfen reicht */
 const PUSH_ENDPOINT_PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+/**
+ * Klartext-Kalender-Tokens erst umstellen, wenn der Rollout sicher fertig ist: Ältere Instanzen finden nur den
+ * Klartext und würden Abos sonst mit 404 beantworten.
+ */
+const CALENDAR_TOKEN_ENCRYPTION_DELAY_MS = 15 * 60 * 1000;
+const CALENDAR_TOKEN_ENCRYPTION_INTERVAL_MS = 24 * 60 * 60 * 1000;
 /** DB-Aussetzer (DNS, Neustart, Backup, CNPG-Failover) erst melden, wenn sie so lange anhalten */
 const DB_OUTAGE_BEFORE_ALERT_MS = 30 * 60 * 1000;
 
@@ -199,6 +206,19 @@ async function main() {
       })
       .catch((err) => app.log.error(err, 'Bereinigen der Push-Abos fehlgeschlagen'));
   startTicker(app, purgePush, 30 * 1000);
+
+  // Altbestand: Kalender-Tokens im Klartext verschlüsseln (danach gibt es nichts mehr zu tun)
+  const encryptCalendarTokens = () => {
+    if (process.uptime() * 1000 < CALENDAR_TOKEN_ENCRYPTION_DELAY_MS) return;
+    return runExclusive(app.prisma, 'calendar-token-encryption', () => encryptLegacyCalendarTokens(app.prisma), {
+      intervalMs: CALENDAR_TOKEN_ENCRYPTION_INTERVAL_MS,
+    })
+      .then((res) => {
+        if (res.ran && res.value > 0) app.log.info({ converted: res.value }, 'Kalender-Tokens verschlüsselt');
+      })
+      .catch((err) => app.log.error(err, 'Verschlüsseln der Kalender-Tokens fehlgeschlagen'));
+  };
+  startTicker(app, encryptCalendarTokens, CALENDAR_TOKEN_ENCRYPTION_DELAY_MS);
 
   // Geteilter Zustand: abgelaufene Einträge der Versuchsbremsen und Cevi.DB-Verknüpfungen löschen
   const cleanupShared = () =>

@@ -225,8 +225,12 @@ model User {
   emailNotifyMessages      Boolean        @default(true) @map("email_notify_messages")
   /// Selbst gewählte Sprache; null = automatisch (Browser, sonst Standardsprache der Abteilung)
   locale                   Locale?        @map("locale")
-  /// Geheimer Token für den persönlichen Webcal/iCal-Kalenderfeed
+  /// Altbestand: Kalender-Token im Klartext. Wird nicht mehr geschrieben, der Job «calendar-token-encryption» leert die Spalte
   calendarToken       String?            @unique @map("calendar_token")
+  /// Token für den persönlichen Webcal/iCal-Feed: SHA-256 für die Suche (services/calendarFeed.ts)
+  calendarTokenHash   String?            @unique @map("calendar_token_hash")
+  /// Derselbe Token AES-256-GCM-verschlüsselt, damit sich der Link wieder anzeigen lässt
+  calendarTokenEnc    String?            @map("calendar_token_enc")
   /// Hinweis, dass nach dem Zusammenführen eines Spitznamen-Profils das alte Kalender-Abo gelöscht und neu eingerichtet werden muss
   calendarResetNotice Boolean            @default(false) @map("calendar_reset_notice")
   /// Letzter Tag mit Nutzung (nur das Datum, ohne Uhrzeit). Höchstens ein Schreibzugriff pro Person und Tag (plugins/jwt.ts)

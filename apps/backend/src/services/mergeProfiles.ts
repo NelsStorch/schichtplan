@@ -54,15 +54,20 @@ async function mergeOne(tx: Tx, sourceId: string, targetId: string) {
   // Kalender-Abonnement: Aus einem ungeschützten Spitznamen-Profil wird der Token aus Sicherheitsgründen
   // NICHT in ein geschütztes Konto übernommen (sonst behielte jemand, der nur Spitzname + Geburtsdatum kannte,
   // dauerhaft Lesezugriff auf den Kalender). Die Person erhält stattdessen einen Hinweis zum Neueinrichten.
-  let transferredCalendarToken: string | undefined = undefined;
+  const noCalendarToken = { calendarToken: null, calendarTokenHash: null, calendarTokenEnc: null };
+  let transferredCalendarToken: Pick<typeof source, keyof typeof noCalendarToken> | undefined = undefined;
   let calendarResetNotice: boolean | undefined = undefined;
-  if (source.calendarToken) {
+  if (source.calendarToken || source.calendarTokenHash) {
     if (sourceIsGuest && !targetIsGuest) {
       calendarResetNotice = true;
-      await tx.user.update({ where: { id: sourceId }, data: { calendarToken: null } });
-    } else if (!target.calendarToken) {
-      transferredCalendarToken = source.calendarToken;
-      await tx.user.update({ where: { id: sourceId }, data: { calendarToken: null } });
+      await tx.user.update({ where: { id: sourceId }, data: noCalendarToken });
+    } else if (!target.calendarToken && !target.calendarTokenHash) {
+      transferredCalendarToken = {
+        calendarToken: source.calendarToken,
+        calendarTokenHash: source.calendarTokenHash,
+        calendarTokenEnc: source.calendarTokenEnc,
+      };
+      await tx.user.update({ where: { id: sourceId }, data: noCalendarToken });
     }
   }
 
@@ -72,7 +77,7 @@ async function mergeOne(tx: Tx, sourceId: string, targetId: string) {
       phone: target.phone || source.phone,
       nickname: target.nickname || source.nickname,
       birthDate: target.birthDate ?? source.birthDate,
-      calendarToken: transferredCalendarToken,
+      ...transferredCalendarToken,
       ...(calendarResetNotice ? { calendarResetNotice: true } : {}),
       lastName:
         (!target.lastName || target.lastName === PLACEHOLDER_LAST_NAME) && source.lastName !== PLACEHOLDER_LAST_NAME

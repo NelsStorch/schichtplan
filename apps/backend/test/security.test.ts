@@ -735,7 +735,9 @@ describe.skipIf(!hasTestDb)('Sicherheit der API', () => {
         birthDate,
         homeDepartmentId: dept.id,
       });
-      await app.prisma.user.update({ where: { id: guest.id }, data: { calendarToken: '0123456789abcdef0123456789abcdef' } });
+      const guestToken = (
+        await inject(app, { method: 'GET', url: '/api/calendar/token', cookie: authCookie(app, guest) })
+      ).json().token;
       await app.prisma.pushSubscription.create({
         data: { userId: guest.id, endpoint: 'https://push.example/evil', p256dh: 'k1', auth: 'a1' },
       });
@@ -753,11 +755,13 @@ describe.skipIf(!hasTestDb)('Sicherheit der API', () => {
 
       const updated = await app.prisma.user.findUniqueOrThrow({ where: { id: real.id } });
       expect(updated.calendarToken).toBeNull();
+      expect(updated.calendarTokenHash).toBeNull();
+      expect(updated.calendarTokenEnc).toBeNull();
       expect(updated.calendarResetNotice).toBe(true);
       expect(await app.prisma.pushSubscription.count({ where: { userId: real.id } })).toBe(0);
 
       // Der alte Kalender-Feed funktioniert nicht mehr, und /api/calendar/token liefert resetNotice: true
-      const oldFeed = await inject(app, { method: 'GET', url: '/api/calendar/0123456789abcdef0123456789abcdef.ics' });
+      const oldFeed = await inject(app, { method: 'GET', url: `/api/calendar/${guestToken}.ics` });
       expect(oldFeed.statusCode).toBe(404);
       const tokenRes = await inject(app, { method: 'GET', url: '/api/calendar/token', cookie: authCookie(app, real) });
       expect(tokenRes.statusCode).toBe(200);

@@ -2,6 +2,8 @@ import { parseLocale, getTranslator, type Locale } from '@schichtplan/i18n';
 import { getVocabulary } from '@schichtplan/shared';
 import crypto from 'node:crypto';
 import type { PrismaClient } from '../db.js';
+import { resolveJwtSecret } from '../plugins/jwt.js';
+import { decryptSecret, encryptSecret, resolveTotpKey } from './twoFactor.js';
 import {
   businessDayKey,
   toZurichInput,
@@ -80,6 +82,48 @@ export function generateCalendarToken(): string {
   return crypto.randomBytes(24).toString('hex');
 }
 
+/** Für die Suche in der DB. Der Token hat 192 Bit Zufall, ein einfacher SHA-256 genügt deshalb. */
+export function hashCalendarToken(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+/**
+ * Schlüssel für die Kalender-Tokens, abgeleitet und damit getrennt vom 2FA-Schlüssel. Der erste verschlüsselt,
+ * entschlüsselt wird mit jedem: So bleiben Links lesbar, wenn `TOTP_ENCRYPTION_KEY` erst später gesetzt wird
+ * (bis dahin dient das JWT-Secret).
+ */
+function calendarTokenKeys(env: NodeJS.ProcessEnv = process.env): Buffer[] {
+  const derive = (base: Buffer | string) => crypto.createHmac('sha256', base).update('calendar-token-key').digest();
+  const keys = [derive(resolveJwtSecret(env))];
+  const totpKey = resolveTotpKey(env);
+  if (totpKey) keys.unshift(derive(totpKey));
+  return keys;
+}
+
+export function encryptCalendarToken(token: string, env: NodeJS.ProcessEnv = process.env): string {
+  return encryptSecret(token, calendarTokenKeys(env)[0]);
+}
+
+export function decryptCalendarToken(stored: string, env: NodeJS.ProcessEnv = process.env): string {
+  for (const key of calendarTokenKeys(env)) {
+    try {
+      return decryptSecret(stored, key);
+    } catch {
+      // nächster Schlüssel
+    }
+  }
+  throw new Error('Kalender-Token lässt sich nicht entschlüsseln (TOTP_ENCRYPTION_KEY oder JWT_SECRET geändert?)');
+}
+
+/** Spalten für einen Token: nur Hash und verschlüsselt, der Klartext-Altbestand wird geleert */
+function calendarTokenColumns(token: string) {
+  return {
+    calendarToken: null,
+    calendarTokenHash: hashCalendarToken(token),
+    calendarTokenEnc: encryptCalendarToken(token),
+  };
+}
+
 /** Ermittelt oder erstellt den Kalender-Token eines Benutzers */
 export async function getOrCreateCalendarToken(
   prisma: PrismaClient,
@@ -87,20 +131,14 @@ export async function getOrCreateCalendarToken(
 ): Promise<string> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { calendarToken: true },
+    select: { calendarToken: true, calendarTokenEnc: true },
   });
 
-  if (user?.calendarToken) {
-    return user.calendarToken;
-  }
+  // Noch nicht umgestellter Altbestand
+  if (user?.calendarToken) return user.calendarToken;
+  if (user?.calendarTokenEnc) return decryptCalendarToken(user.calendarTokenEnc);
 
-  const token = generateCalendarToken();
-  await prisma.user.update({
-    where: { id: userId },
-    data: { calendarToken: token },
-  });
-
-  return token;
+  return resetCalendarToken(prisma, userId);
 }
 
 /** Erneuert den Kalender-Token (ungültigmachen alter Abos) */
@@ -111,9 +149,39 @@ export async function resetCalendarToken(
   const token = generateCalendarToken();
   await prisma.user.update({
     where: { id: userId },
-    data: { calendarToken: token },
+    data: calendarTokenColumns(token),
   });
   return token;
+}
+
+const FEED_USER_SELECT = { id: true, firstName: true, lastName: true, nickname: true, locale: true } as const;
+
+/** Person zu einem Kalender-Token aus der Feed-URL */
+export async function findUserByCalendarToken(prisma: PrismaClient, token: string) {
+  return (
+    (await prisma.user.findUnique({ where: { calendarTokenHash: hashCalendarToken(token) }, select: FEED_USER_SELECT })) ??
+    // Noch nicht umgestellter Altbestand
+    (await prisma.user.findUnique({ where: { calendarToken: token }, select: FEED_USER_SELECT }))
+  );
+}
+
+/** Stellt Klartext-Tokens auf Hash und Verschlüsselung um. Die Links bleiben gleich, Abos laufen weiter. */
+export async function encryptLegacyCalendarTokens(prisma: PrismaClient): Promise<number> {
+  const users = await prisma.user.findMany({
+    where: { calendarToken: { not: null } },
+    select: { id: true, calendarToken: true },
+  });
+  let converted = 0;
+  for (const { id, calendarToken } of users) {
+    if (!calendarToken) continue;
+    // Nur, wenn der Token inzwischen nicht zurückgesetzt wurde
+    const { count } = await prisma.user.updateMany({
+      where: { id, calendarToken },
+      data: calendarTokenColumns(calendarToken),
+    });
+    converted += count;
+  }
+  return converted;
 }
 
 /** Holt alle Einsätze (Schichten, Schichtleitung, Tagesleitung) eines Benutzers ab einem bestimmten Datum */

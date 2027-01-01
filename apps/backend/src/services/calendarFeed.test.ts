@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildIcsFeed,
+  decryptCalendarToken,
+  encryptCalendarToken,
   escapeIcsText,
   foldIcsLine,
   formatIcsUtc,
@@ -40,6 +42,23 @@ describe('calendarFeed', () => {
     expect(token2).toHaveLength(48);
     expect(token1).not.toBe(token2);
     expect(/^[0-9a-f]{48}$/.test(token1)).toBe(true);
+  });
+
+  it('Kalender-Token: verschlüsselt, wieder lesbar, auch wenn TOTP_ENCRYPTION_KEY später dazukommt', () => {
+    const env = (extra: Record<string, string>) =>
+      ({ NODE_ENV: 'production', JWT_SECRET: 'j'.repeat(40), ...extra }) as unknown as NodeJS.ProcessEnv;
+    const withoutKey = env({});
+    const withKey = env({ TOTP_ENCRYPTION_KEY: 'a1'.repeat(32) });
+    const token = generateCalendarToken();
+
+    const early = encryptCalendarToken(token, withoutKey);
+    expect(early).not.toContain(token);
+    expect(decryptCalendarToken(early, withoutKey)).toBe(token);
+    expect(decryptCalendarToken(early, withKey)).toBe(token);
+
+    const late = encryptCalendarToken(token, withKey);
+    expect(decryptCalendarToken(late, withKey)).toBe(token);
+    expect(() => decryptCalendarToken(late, withoutKey)).toThrow('entschlüsseln');
   });
 
   it('buildIcsFeed generiert valides iCal-Abonnement mit VEVENTs und VALARM', () => {

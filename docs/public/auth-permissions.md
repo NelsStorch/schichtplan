@@ -94,6 +94,14 @@ Code: `services/twoFactor.ts`, `routes/auth/twoFactor.ts`.
 * **Passwort-Reset** schaltet 2FA nicht aus: Der Reset loggt nicht ein, danach gilt wieder Passwort plus Code.
 * **Admin:** `POST /api/admin/users/:id/2fa/reset` (Protokoll `USER_TWO_FACTOR_RESET`), im Admin-Portal im Personen-Dialog.
 
+### 2.6 Kalender-Abo (geheimer Link)
+
+Code: `services/calendarFeed.ts`, `routes/calendar.ts`.
+
+* **Speicherung:** Der Token steht nicht im Klartext in der DB. `users.calendar_token_hash` (SHA-256) dient der Suche beim Abruf des Feeds, `users.calendar_token_enc` (AES-256-GCM) dem erneuten Anzeigen des Links im Profil.
+* **Schlüssel:** abgeleitet aus `TOTP_ENCRYPTION_KEY`, ohne diesen aus `JWT_SECRET`. Geht der Schlüssel verloren, laufen bestehende Abos weiter (Suche über den Hash), der Link lässt sich aber nicht mehr anzeigen und muss zurückgesetzt werden.
+* **Altbestand:** Klartext-Tokens in `users.calendar_token` stellt der Job `calendar-token-encryption` um, frühestens 15 Minuten nach dem Start, damit beim Rollout keine ältere Instanz mehr läuft. Die Links bleiben gleich.
+
 ---
 
 ## 3. Beitritt zu Abteilungen und Einladungen
