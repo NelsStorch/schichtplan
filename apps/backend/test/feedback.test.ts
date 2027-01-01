@@ -63,6 +63,8 @@ describe.skipIf(!hasTestDb)('Feedback', () => {
     await submit({ type: 'IDEA', message: 'Ohne Adresse', email: '' }, cookie);
     const rows = await app.prisma.feedback.findMany({ orderBy: { message: 'asc' } });
     expect(rows.map((r) => r.userId)).toEqual([user.id, null]);
+    // Die Mails gehen im Hintergrund raus: abwarten, sonst landen sie im nächsten Test
+    await vi.waitFor(() => expect(mails).toHaveLength(2));
   });
 
   it('lehnt ungültige Eingaben ab und verwirft Bots still', async () => {
